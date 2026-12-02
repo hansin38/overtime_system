@@ -529,11 +529,11 @@ function yearApplyCells(m, g) {
     }).join('');
 }
 // 한 사람의 줄들 (이름 칸은 협회 수만큼 세로로 합침)
-function assocPersonRows(m) {
+function assocPersonRows(m, idx = 0) {   // idx: 몇 번째 사람인지 (홀수 번째는 배경색 - 번갈아)
     const open = AS.openId === m.id;
     const groups = assocGroupsOf(m);
     const nameTd = (n) => `<td class="as-name" rowspan="${n}"><b>${esc(m.name)}</b><small>${esc([m.department, m.position].filter(Boolean).join(' · '))}</small></td>`;
-    const tr = (i, inner) => `<tr class="as-row${open ? ' open' : ''}${i ? ' as-nextassoc' : ''}" data-id="${m.id}" onclick="toggleAssocRow('${m.id}')" onmouseenter="hoverAssocRows('${m.id}', true)" onmouseleave="hoverAssocRows('${m.id}', false)" title="눌러서 교육 자세히 보기">${inner}</tr>`;
+    const tr = (i, inner) => `<tr class="as-row${open ? ' open' : ''}${idx % 2 ? ' as-alt' : ''}${i ? ' as-nextassoc' : ''}" data-id="${m.id}" onclick="toggleAssocRow('${m.id}')" onmouseenter="hoverAssocRows('${m.id}', true)" onmouseleave="hoverAssocRows('${m.id}', false)" title="눌러서 교육 자세히 보기">${inner}</tr>`;
     const rows = groups.length
         ? groups.map((g, i) => tr(i, `${i ? '' : nameTd(groups.length)}<td class="as-acol"><span class="as-an" title="${esc(g.label)}">${esc(g.short)}</span></td><td class="l">${eduStateChips(m, g)}</td>${yearApplyCells(m, g)}`)).join('')
         : tr(0, `${nameTd(1)}<td class="as-acol"><span class="sub">-</span></td><td class="l"><span class="sub">-</span></td><td class="as-ycell"><span class="sub">-</span></td><td class="as-ycell"><span class="sub">-</span></td><td class="as-ycell"><span class="sub">-</span></td>`);
@@ -901,7 +901,7 @@ function renderAssoc() {
         tbody.innerHTML = `<tr><td colspan="6" style="color: #888;">${AS.members.length ? '조건에 맞는 기술자가 없어요' : '아직 명단이 없어요. [⋯] → 직원명단 엑셀에서 가져오기로 한 번에 넣을 수 있어요.'}</td></tr>`;
         return;
     }
-    tbody.innerHTML = list.map(({ m }) => assocPersonRows(m)).join('');
+    tbody.innerHTML = list.map(({ m }, i) => assocPersonRows(m, i)).join('');
 }
 
 // ------------------------------------------

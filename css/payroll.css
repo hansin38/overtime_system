@@ -860,3 +860,12 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .as-row.open.hov td { background: #eef4ff; }
 .as-tbl td.as-acol { width: 1%; white-space: nowrap; }
 .as-tbl td.as-ycell + td.as-ycell, .as-tbl td.as-ycell { width: 18%; }
+/* 사람끼리 구분 (B + 번갈아 배경): 사람 사이에 빈틈을 둬서 카드처럼 · 홀수 번째 사람은 연한 배경 · 같은 사람 안의 협회 줄은 연한 선 */
+.as-tbl:has(#assoc-tbody) { border-collapse: separate; border-spacing: 0; }
+#assoc-tbody td { border-left: none; border-right: none; }
+#assoc-tbody td.as-name { border-left: 1px solid #dee2e6; border-right: 1px solid #eef0f3; }
+#assoc-tbody tr.as-row:not(.as-nextassoc):not(:first-child) > td { border-top: 10px solid #f8f9fa; }
+#assoc-tbody tr.as-detail + tr.as-row > td { border-top: 10px solid #f8f9fa; }
+#assoc-tbody tr.as-alt > td { background: #f5f7fb; }
+#assoc-tbody tr.as-row.hov > td { background: #edf2ff; }
+#assoc-tbody tr.as-row.open > td { background: #e7efff; }
