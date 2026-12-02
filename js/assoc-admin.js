@@ -588,7 +588,7 @@ function switchAssocSubTab(tab) {
 // ------------------------------------------
 // 🏛 협회별 탭: 협회 카드 → 누르면 그 협회 사람만, 그 협회 과정 칸만 있는 표
 // ------------------------------------------
-const ASSOC_DEFAULT_SLOTS = { elec: ['d1', 'd2', 's1', 's2'], ict: ['d1', 'd2'] };
+const ASSOC_DEFAULT_SLOTS = { elec: ['d1', 'd2', 's1', 's2'], ict: ['d1', 'd2'], sig: ['etc'], erail: ['etc'], drive: ['drive'] };   // 기록이 없어도 칸은 항상
 // 그 협회에 속한 사람 (협회 체크 또는 그 협회 교육 기록이 있는 사람)
 function assocMembersOf(a) {
     return AS.members.filter(m => (m.assocs || []).includes(a.k) || EDU_SLOTS.some(s => eduRecs(m, s.k).length && slotAssocLabel(m, s.k) === a.label));
@@ -636,7 +636,7 @@ function assocTableHtml(a) {
     const st = assocStats(a), slots = assocSlotsOf(a, st.members);
     const members = st.members.slice().sort((x, y) => (x.name || '').localeCompare(y.name || '', 'ko'));
     const years = assocApplyYears().slice(0, 3);
-    const rail = ['sig', 'erail', 'drive'].includes(a.k) && slots.length === 1;
+    const rail = ['sig', 'erail', 'drive'].includes(a.k);   // 철도 협회 3곳: 정기교육 1개 → 교육 이수일 · 유효기간 칸 (기록이 없어도)
     const notMine = (m, k) => hasManualReq(m) && !requiredSlotsOf(m)[k];
     // 과정 칸 하나 (글씨 위주): 유효 = 유효기간 날짜만 · 무효 = 빨강 '무효' + 날짜 · 신청필요 = 빨강 · 신청완료 = 파랑 + 날짜
     const cell = (m, k) => {
@@ -688,7 +688,7 @@ function assocTableHtml(a) {
         head1 = slots.map(s => `<th rowspan="2">${courseShort(a.label, s.k)}</th>`).join('');
         head2 = '';
     }
-    const k0 = slots[0] && slots[0].k;
+    const k0 = rail ? (a.k === 'drive' ? 'drive' : 'etc') : (slots[0] && slots[0].k);
     const tds = (m) => rail ? `<td>${doneCell(m, k0)}</td><td>${expCell(m, k0)}</td>`
         : slots.map(s => `<td class="${colCls(s.k)}">${cell(m, s.k)}</td>`).join('');
     return `<div class="as-asec">
