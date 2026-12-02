@@ -766,6 +766,19 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .as-ro { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; font-size: 13.5px; }
 .as-ro label { display: block; font-size: 12px; color: #868e96; margin-bottom: 2px; }
 .as-mig-need td { background: #fff5f5; }
+/* 협회 관리 수정 창: 필수 교육 설정 (자동 / 직접 고르기) */
+.as-req-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font-size: 13.5px; margin: 4px 0 14px; }
+.as-req-mode label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+#assoc-modal-body .as-req-mode input, #assoc-modal-body .as-req input[type=checkbox] { width: auto; height: auto; margin: 0; }
+.as-req-presets { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: #868e96; }
+.as-req-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; }
+.as-req { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #dee2e6; border-radius: 10px; cursor: pointer; font-size: 13.5px; background: #fff; }
+.as-req.on { border-color: #4c6ef5; background: #edf2ff; }
+.as-req .nm { flex: 1; font-weight: 600; }
+.as-req select { width: auto; font-size: 12.5px; padding: 3px 6px; }
+.as-req .rq-one { font-size: 12.5px; }
+.as-req-grid.auto .as-req { opacity: .55; }
+.as-req-grid.auto .as-req.on { background: #f1f3f5; border-color: #adb5bd; }
 /* 📌 할 일 - 한 줄로 보기 (한 사람 = 한 줄, 과정은 칩) · 묶음 접기 */
 .as-todo-sec > summary { list-style: none; cursor: pointer; }
 .as-todo-sec > summary::-webkit-details-marker { display: none; }

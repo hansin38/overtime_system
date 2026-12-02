@@ -134,7 +134,8 @@ function parseAssocWorkbook(wb) {
     // 교육이수현황: 수료일 · 다음 신청 일정 · 유효기간 (0~43열만 읽음)
     dataRows(done).forEach(r => {
         const p = person(asText(r[1]));
-        p.scope = asText(r[3]);   // 설계만 · 통신 · 감리/기타 …
+        p.scope = asText(r[3]);   // 설계만 · 통신 · 감리/기타 … → 필수 교육 설정
+        p.req = reqFromScope(r[3], r[30], r[36]);
         const slot = (k, from, to, next, assoc) => {
             const e = p.edu[k] = p.edu[k] || {};
             if (asYmd(r[from])) e.from = asYmd(r[from]);
@@ -214,7 +215,7 @@ function buildAssocMembers(people, eduById) {
             hireDate: i.hireDate || '', birth: i.birth || '', phone: i.phone || '', email: i.email || '',
             assocs: ASSOCS.map(a => a.k).filter(k => keys.includes(k)),
             field: c.field || '', grade: c.grade || '', companyReg: c.companyReg ?? null, license: c.license || '', licenseDate: c.licenseDate || '',
-            edu: e.edu || {}, memo: e.memo || '',
+            edu: e.edu || {}, memo: e.memo || '', req: (e.req && typeof e.req === 'object') ? e.req : null,
         };
     }).filter(m => m.assocs.length || EDU_SLOTS.some(s => eduRecs(m, s.k).length));
 }
@@ -341,7 +342,7 @@ function resetAssocFilter() {
 function sortAssoc(key) { AS.sort = AS.sort.key === key ? { key, dir: -AS.sort.dir } : { key, dir: 1 }; renderAssoc(); }
 
 const eduEmpty = (m, k) => !eduRecs(m, k).length;
-const hasNeed = (m) => EDU_SLOTS.some(s => { const r = eduRecs(m, s.k)[0]; return r && r.status === '신청필요'; });
+const hasNeed = (m) => EDU_SLOTS.some(s => { const r = eduRecs(m, s.k)[0]; return r && r.status === '신청필요' && slotState(m, s.k) === 'need'; });
 
 // ------------------------------------------
 // 📅 다음 교육 신청 (교육 신청 탭 · 명단 맨 오른쪽 칸)
@@ -359,6 +360,7 @@ function addMonthsYmd(ymd, months) {
 }
 // 교육 칸이 어느 협회 것인지 (설계·감리 = 전기기술인협회, 기타·철도운전 = 기록에 적힌 협회)
 function slotAssocLabel(m, k) {
+    if (hasManualReq(m) && m.req[k]) return m.req[k];
     // 설계·감리: 기록에 적힌 협회 (통신이면 정보통신공사협회, 없으면 전기기술인협회) - 둘 다 1월 일괄 접수
     if (JAN_BATCH_SLOTS.includes(k)) {
         const recs = eduRecs(m, k);
@@ -388,7 +390,38 @@ function courseName(assocLabel, k) {
 //   정보통신공사협회: 분야에 '설계' → 설계 (1)·(2) / '감리' → 감리 (1)·(2)
 //   철도신호 · 전기철도 · 철도운전협회: 정기교육 1회 (3년마다 1번)
 //   (협회에 기술자로 등록됐으면 그 분야 교육은 무조건 이수 - 2026-11-24 확인)
+// ✋ 직원별 직접 설정(hr_edu.req = { 칸: 협회 }, 2026-12-02)이 있으면 자동 대신 그것만 필수
+//   → 설정한 과정만 할 일에 나오고, 설정 안 한 과정은 기록이 있어도 할 일에 안 나옴
+// 엑셀 '교육이수현황' 구분 칸(설계만·감리/기타·통신 …)도 가져올 때 이 설정으로 바뀜 (reqFromScope)
+const REQ_ASSOC_CHOICES = {
+    d1: ['전기기술인협회', '정보통신공사협회'], d2: ['전기기술인협회', '정보통신공사협회'],
+    s1: ['전기기술인협회', '정보통신공사협회'], s2: ['전기기술인협회', '정보통신공사협회'],
+    etc: ['전기철도협회', '철도신호협회'], drive: ['철도운전협회'],
+};
+const hasManualReq = (m) => !!(m && m.req && typeof m.req === 'object');
 function requiredSlotsOf(m) {
+    if (hasManualReq(m)) {
+        const out = {};
+        EDU_SLOTS.forEach(s => { if (m.req[s.k]) out[s.k] = m.req[s.k]; });
+        return out;
+    }
+    return autoRequiredSlotsOf(m);
+}
+// 엑셀 구분 칸 → 필수 설정 ('통신' = 정보통신 설계 (1)·(2) · '기타' = 기타 칸 협회(없으면 전기철도) · 철도운전 기록 협회가 있으면 철도운전도)
+function reqFromScope(scope, etcAssoc, driveAssoc) {
+    const t = asText(scope);
+    if (!t) return null;
+    const req = {};
+    if (/통신/.test(t)) { req.d1 = req.d2 = '정보통신공사협회'; }
+    else {
+        if (/설계/.test(t)) { req.d1 = req.d2 = '전기기술인협회'; }
+        if (/감리/.test(t)) { req.s1 = req.s2 = '전기기술인협회'; }
+    }
+    if (/기타/.test(t)) req.etc = assocKeysFrom(etcAssoc).includes('sig') ? '철도신호협회' : '전기철도협회';
+    if (assocKeysFrom(driveAssoc).includes('drive')) req.drive = '철도운전협회';
+    return req;
+}
+function autoRequiredSlotsOf(m) {
     const out = {}, field = String(m.field || ''), assocs = m.assocs || [];
     const design = /설계/.test(field), supervise = /감리/.test(field);
     if (assocs.includes('elec')) {
@@ -410,6 +443,7 @@ function missingInfoOf(m, k) {
     const recs = eduRecs(m, k), latest = recs[0] || {};
     if (recs.some(isDone)) return null;
     const req = requiredSlotsOf(m)[k];
+    if (!req && hasManualReq(m)) return null;
     if (!req && latest.status !== '신청필요' && !['신청완료', '신청대기'].includes(latest.status)) return null;
     if (!req && !recs.length) return null;
     const assoc = req || slotAssocLabel(m, k);
@@ -452,7 +486,8 @@ function applyInfoOf(m, k) {
 }
 function applyInfosOf(m) {
     // 아직 신청 안 한 것 먼저 (신청완료·대기는 뒤로), 그 안에서 급한 순
-    return EDU_SLOTS.map(s => applyInfoOf(m, s.k)).filter(Boolean).sort((a, b) => (a.applied - b.applied) || a.sortKey.localeCompare(b.sortKey));
+    const req = hasManualReq(m) ? requiredSlotsOf(m) : null;
+    return EDU_SLOTS.filter(s => !req || req[s.k]).map(s => applyInfoOf(m, s.k)).filter(Boolean).sort((a, b) => (a.applied - b.applied) || a.sortKey.localeCompare(b.sortKey));
 }
 // 명단 맨 오른쪽 칸: 가장 급한 것 하나 (+ 나머지 수)
 function nextApplyCell(m) {
@@ -701,7 +736,7 @@ function slotState(m, k) {
     const recs = eduRecs(m, k);
     if (!recs.length) return requiredSlotsOf(m)[k] ? 'need' : '';
     const latest = recs[0];
-    if (latest.status === '신청필요') return 'need';
+    if (latest.status === '신청필요') return (hasManualReq(m) && !m.req[k]) ? '' : 'need';
     if (!isDone(latest) && ['신청완료', '신청대기'].includes(latest.status)) return 'applied';
     const exp = slotExpiry(m, k);
     return exp && exp < asToday() ? 'over' : 'ok';
@@ -727,7 +762,8 @@ function assocDetailHtml(m) {
         return `<div class="as-drow"><span class="k">${courseName(slotAssocLabel(m, s.k), s.k)}<small>${esc(slotAssocLabel(m, s.k))}</small></span>
             <span>${period ? `${period} ` : ''}${status}${valid ? ` · ${valid}` : ''}${recs.length > 1 ? ` <small class="sub">이전 ${recs.length - 1}건</small>` : ''}</span>${apText}</div>`;
     }).join('') || '<div class="as-drow"><span class="sub">교육 기록이 없어요</span></div>';
-    const info = [m.grade && `${esc(m.grade)}${m.field ? ` · ${esc(m.field)}` : ''}`, m.companyReg === true ? '회사등록 Y' : m.companyReg === false ? '회사등록 N' : '', m.license && esc(m.license), m.memo && `📝 ${esc(m.memo)}`].filter(Boolean).join('　·　');
+    const reqTxt = (() => { const r = requiredSlotsOf(m), ks = Object.keys(r); return `필수: ${ks.length ? ks.map(k => courseName(r[k], k)).join('·') : '없음'} (${hasManualReq(m) ? '직접 설정' : '자동'})`; })();
+    const info = [reqTxt, m.grade && `${esc(m.grade)}${m.field ? ` · ${esc(m.field)}` : ''}`, m.companyReg === true ? '회사등록 Y' : m.companyReg === false ? '회사등록 N' : '', m.license && esc(m.license), m.memo && `📝 ${esc(m.memo)}`].filter(Boolean).join('　·　');
     return `<div class="as-drawer"><div class="as-dh"><b>${esc(m.name)}</b><span class="sub">${info}</span>
         <button type="button" class="pay-btn sm" onclick="event.stopPropagation(); openAssocModal('${m.id}')">✏️ 수정</button></div>${rows}</div>`;
 }
@@ -910,6 +946,7 @@ function openAssocModal(id) {
                 <div><label>분야</label>${v(m.field)}</div><div><label>자격등급</label>${v(m.grade)}</div><div><label>회사등록</label>${m.companyReg === true ? 'Y' : m.companyReg === false ? 'N' : '<span class="sub">-</span>'}</div>
                 <div style="grid-column: span 2;"><label>자격증</label>${v(m.license)}</div><div><label>합격일</label>${v(m.licenseDate)}</div>
             </div></div>
+        ${reqEditorHtml(m)}
         <div class="pay-grp"><div class="gh">교육</div>
             <div class="as-rule">✅ 교육 <b>종료일부터 3년 - 1일</b>까지 유효, 하루라도 지나면 <b>무효</b> (예: 23.11.14 종료 → 26.11.13까지) · 기록은 종료일부터 <b>10년</b> 보관
                 <br><small>최근 교육이 무효가 되면 노란 「＋ 새 교육」 줄이 나타나요. 기타·철도운전은 유효기간을 따로 적으면 그 날짜를 써요.</small></div>
@@ -917,6 +954,76 @@ function openAssocModal(id) {
         <div class="pay-grp"><div class="gh">메모</div><textarea id="ae-memo" class="as-memo" placeholder="예: 엔지니어링협회 퇴직 처리 함">${esc(m.memo || '')}</textarea></div>`;
     document.getElementById('assoc-del-btn').style.display = 'none';
     document.getElementById('assoc-modal').style.display = 'flex';
+}
+// ✋ 필수 교육 설정 (수정 창): 자동(직원경력 분야로) / 직접 고르기 - 체크하거나 빠른 선택을 누르면 '직접 고르기'로 바뀜
+const REQ_PRESETS = [
+    { label: '설계만', req: { d1: '전기기술인협회', d2: '전기기술인협회' } },
+    { label: '감리만', req: { s1: '전기기술인협회', s2: '전기기술인협회' } },
+    { label: '설계 + 감리', req: { d1: '전기기술인협회', d2: '전기기술인협회', s1: '전기기술인협회', s2: '전기기술인협회' } },
+    { label: '통신 (설계 1·2)', req: { d1: '정보통신공사협회', d2: '정보통신공사협회' } },
+    { label: '필수 없음', req: {} },
+];
+function reqEditorHtml(m) {
+    const manual = hasManualReq(m), cur = requiredSlotsOf(m);
+    const row = (s) => {
+        const choices = REQ_ASSOC_CHOICES[s.k], pick = cur[s.k] || (s.k === 'etc' && (m.assocs || []).includes('sig') ? '철도신호협회' : JAN_BATCH_SLOTS.includes(s.k) && !(m.assocs || []).includes('elec') && (m.assocs || []).includes('ict') ? '정보통신공사협회' : choices[0]);
+        return `<label class="as-req${cur[s.k] ? ' on' : ''}" data-k="${s.k}">
+            <input type="checkbox" class="rq-on" ${cur[s.k] ? 'checked' : ''} onchange="onReqEdit(this)">
+            <span class="nm">${courseName(pick, s.k)}</span>
+            ${choices.length > 1 ? `<select class="rq-assoc" onchange="onReqEdit(this)">${choices.map(c => `<option ${c === pick ? 'selected' : ''}>${c}</option>`).join('')}</select>` : `<span class="sub rq-one">${choices[0]}</span><input type="hidden" class="rq-assoc" value="${choices[0]}">`}
+        </label>`;
+    };
+    return `<div class="pay-grp" id="ae-req-box"><div class="gh">필수 교육 <span class="sub" style="font-weight: normal; font-size: 12px; margin-left: 8px;">이 사람이 꼭 들어야 하는 과정 - 고른 과정만 할 일에 나와요</span></div>
+        <div class="as-req-mode">
+            <label><input type="radio" name="ae-req-mode" value="auto" ${manual ? '' : 'checked'} onchange="onReqMode()"> 자동 <small class="sub">(직원경력 분야로 추측)</small></label>
+            <label><input type="radio" name="ae-req-mode" value="manual" ${manual ? 'checked' : ''} onchange="onReqMode()"> 직접 고르기</label>
+            <span class="as-req-presets">빠른 선택 ${REQ_PRESETS.map((p, i) => `<button type="button" class="pay-btn sm" onclick="applyReqPreset(${i})">${p.label}</button>`).join('')}</span>
+        </div>
+        <div class="as-req-grid${manual ? '' : ' auto'}">${EDU_SLOTS.map(row).join('')}</div>
+    </div>`;
+}
+function setReqMode(manual) {
+    const r = document.querySelector(`input[name="ae-req-mode"][value="${manual ? 'manual' : 'auto'}"]`);
+    if (r) r.checked = true;
+    onReqMode();
+}
+function onReqMode() {
+    const manual = (document.querySelector('input[name="ae-req-mode"]:checked') || {}).value === 'manual';
+    document.querySelector('#ae-req-box .as-req-grid').classList.toggle('auto', !manual);
+    // 자동으로 되돌리면 체크도 자동 결과로 다시 보여 줌
+    if (!manual) {
+        const m = AS.members.find(x => x.id === AS.editingId), auto = autoRequiredSlotsOf(m || {});
+        document.querySelectorAll('#ae-req-box .as-req').forEach(el => { const k = el.dataset.k; el.querySelector('.rq-on').checked = !!auto[k]; if (auto[k]) el.querySelector('.rq-assoc').value = auto[k]; refreshReqRow(el); });
+    }
+}
+function refreshReqRow(el) {
+    const on = el.querySelector('.rq-on').checked;
+    el.classList.toggle('on', on);
+    el.querySelector('.nm').innerText = courseName(el.querySelector('.rq-assoc').value, el.dataset.k);
+}
+function onReqEdit(input) {
+    refreshReqRow(input.closest('.as-req'));
+    const manual = document.querySelector('input[name="ae-req-mode"][value="manual"]');
+    if (!manual.checked) { manual.checked = true; document.querySelector('#ae-req-box .as-req-grid').classList.remove('auto'); }
+}
+function applyReqPreset(i) {
+    const req = REQ_PRESETS[i].req;
+    document.querySelectorAll('#ae-req-box .as-req').forEach(el => {
+        const k = el.dataset.k;
+        // 빠른 선택은 설계·감리만 바꾸고, 기타·철도운전 체크는 그대로 둠 ('필수 없음'은 전부 해제)
+        if (JAN_BATCH_SLOTS.includes(k) || !Object.keys(req).length) el.querySelector('.rq-on').checked = !!req[k];
+        if (req[k]) el.querySelector('.rq-assoc').value = req[k];
+        refreshReqRow(el);
+    });
+    setReqMode(true);
+}
+// 저장할 값: 자동이면 null(지움) · 직접이면 { 칸: 협회 } (빈 객체 = 필수 없음)
+function collectReqFromModal() {
+    const manual = (document.querySelector('input[name="ae-req-mode"]:checked') || {}).value === 'manual';
+    if (!manual) return null;
+    const req = {};
+    document.querySelectorAll('#ae-req-box .as-req').forEach(el => { if (el.querySelector('.rq-on').checked) req[el.dataset.k] = el.querySelector('.rq-assoc').value; });
+    return req;
 }
 function closeAssocModal() { document.getElementById('assoc-modal').style.display = 'none'; }
 // 사람 정보 고치기 → 직원정보·경력 수정 창 (저장하면 협회 관리도 새로 그림)
@@ -931,7 +1038,8 @@ function saveAssocMember() {
     if (!id) return;
     const edu = collectEduFromModal();
     const memo = (document.getElementById('ae-memo').value || '').trim();
-    db.collection('hr_edu').doc(id).set({ edu, memo, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
+    const req = collectReqFromModal();
+    db.collection('hr_edu').doc(id).set({ edu, memo, req: req || firebase.firestore.FieldValue.delete(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { mergeFields: ['edu', 'memo', 'req', 'updatedAt'] })
         .then(() => { closeAssocModal(); openAssocTab(); })
         .catch(err => { console.error('교육 기록 저장 실패:', err); alert('저장 중 오류가 발생했어요.'); });
 }
@@ -968,16 +1076,19 @@ function onAssocImportFile(input) {
 function renderAssocImport(rows) {
     const people = AS.people || [];
     assocImportRows = rows.map(p => ({ p, hr: people.find(x => (x.name || '').trim() === (p.name || '').trim()) || null }))
-        .filter(r => EDU_SLOTS.some(s => r.p.edu[s.k]));
+        .filter(r => EDU_SLOTS.some(s => r.p.edu[s.k]) || r.p.req);
+    // 필수 교육 설정은 사이트에서 아직 안 정한 사람만 엑셀 구분 칸 값으로 (사이트에서 고친 건 그대로)
+    assocImportRows.forEach(r => { r.setReq = !!(r.hr && r.p.req && !hasManualReq((AS.eduById || {})[r.hr.id])); });
     const ok = assocImportRows.filter(r => r.hr).length, miss = assocImportRows.length - ok;
     document.getElementById('assoc-imp-result').innerHTML = `
-        <div class="lvimp-sum"><span>교육 기록이 있는 사람 <b>${assocImportRows.length}</b>명</span><span class="ok">직원정보와 연결 <b>${ok}</b></span>${miss ? `<span class="warn">직원정보에 없음(건너뜀) <b>${miss}</b></span>` : ''}</div>
-        <div class="lvimp-wrap"><table class="lvimp-tbl"><thead><tr><th>이름</th><th>교육 기록</th><th></th></tr></thead><tbody>
-        ${assocImportRows.map(({ p, hr }) => `<tr><td><b>${esc(p.name)}</b></td>
+        <div class="lvimp-sum"><span>교육 기록이 있는 사람 <b>${assocImportRows.length}</b>명</span><span class="ok">필수 교육 설정 <b>${assocImportRows.filter(r => r.setReq).length}</b>명</span><span class="ok">직원정보와 연결 <b>${ok}</b></span>${miss ? `<span class="warn">직원정보에 없음(건너뜀) <b>${miss}</b></span>` : ''}</div>
+        <div class="lvimp-wrap"><table class="lvimp-tbl"><thead><tr><th>이름</th><th>교육 기록</th><th>필수 교육 (구분)</th><th></th></tr></thead><tbody>
+        ${assocImportRows.map(({ p, hr, setReq }) => `<tr><td><b>${esc(p.name)}</b></td>
             <td>${EDU_SLOTS.filter(s => p.edu[s.k]).length}칸</td>
+            <td>${p.scope ? esc(p.scope) : '<span class="sub">-</span>'}${p.req && hr && !setReq ? ' <small class="sub">(사이트 설정 유지)</small>' : ''}</td>
             <td>${hr ? '<span class="as-st ok">연결</span>' : '<span class="as-st gray">직원정보에 없음 · 건너뜀</span>'}</td></tr>`).join('')}
         </tbody></table></div>
-        <div class="pay-note" style="margin-top: 10px;">교육 기록만 가져와요(이름·부서·협회는 직원정보·직원경력 값을 써요) · 이미 있는 교육 이력과 메모는 그대로, 같은 기간 교육은 엑셀 값으로 갱신 · 🔒 주민번호·주소·비밀번호 칸은 읽지 않아요.</div>`;
+        <div class="pay-note" style="margin-top: 10px;">교육 기록과 필수 교육(구분 칸: 설계만·감리/기타·통신 …)을 가져와요(이름·부서·협회는 직원정보·직원경력 값을 써요) · 이미 있는 교육 이력과 메모는 그대로, 같은 기간 교육은 엑셀 값으로 갱신 · 🔒 주민번호·주소·비밀번호 칸은 읽지 않아요.</div>`;
     const btn = document.getElementById('assoc-imp-save');
     btn.disabled = !ok;
     btn.innerText = `${ok}명 교육 기록 저장`;
@@ -987,9 +1098,11 @@ function saveAssocImport() {
     const list = assocImportRows.filter(r => r.hr);
     if (!list.length || !confirm(`${list.length}명의 교육 기록을 저장할까요?`)) return;
     const batch = db.batch();
-    list.forEach(({ p, hr }) => {
+    list.forEach(({ p, hr, setReq }) => {
         const cur = (AS.eduById || {})[hr.id] || {};
-        batch.set(db.collection('hr_edu').doc(hr.id), { edu: mergeEduImport({ edu: cur.edu || {} }, p.edu), memo: cur.memo || '', updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        const data = { edu: mergeEduImport({ edu: cur.edu || {} }, p.edu), memo: cur.memo || '', updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        if (setReq) data.req = p.req;
+        batch.set(db.collection('hr_edu').doc(hr.id), data, { merge: true });
     });
     batch.commit().then(() => { alert('저장했어요.'); closeAssocImport(); openAssocTab(); })
         .catch(err => {
