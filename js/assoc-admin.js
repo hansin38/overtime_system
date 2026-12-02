@@ -902,7 +902,7 @@ function renderAssoc() {
         tbody.innerHTML = `<tr><td colspan="6" style="color: #888;">${AS.members.length ? '조건에 맞는 기술자가 없어요' : '아직 명단이 없어요. [⋯] → 직원명단 엑셀에서 가져오기로 한 번에 넣을 수 있어요.'}</td></tr>`;
         return;
     }
-    tbody.innerHTML = list.map(({ m }, i) => assocPersonRows(m, i)).join('');
+    tbody.innerHTML = list.map(({ m }, i) => assocPersonRows(m, i)).join('<tr class="as-gap"><td colspan="6"></td></tr>');   // 사람 사이 빈 줄 (카드처럼)
 }
 
 // ------------------------------------------

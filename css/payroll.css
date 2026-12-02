@@ -860,12 +860,22 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .as-row.open.hov td { background: #eef4ff; }
 .as-tbl td.as-acol { width: 1%; white-space: nowrap; }
 .as-tbl td.as-ycell + td.as-ycell, .as-tbl td.as-ycell { width: 18%; }
-/* 사람끼리 구분 (B + 번갈아 배경): 사람 사이에 빈틈을 둬서 카드처럼 · 홀수 번째 사람은 연한 배경 · 같은 사람 안의 협회 줄은 연한 선 */
+/* 사람끼리 구분 (B안 + 번갈아 배경): 사람 사이에 흰 빈틈 → 사람마다 테두리 두른 카드처럼 · 홀수 번째 사람은 연한 파랑
+   표를 separate 로 바꿔 칸 선을 직접 그림 (오른쪽 · 아래만 그려 두 줄로 겹치지 않게) */
 .as-tbl:has(#assoc-tbody) { border-collapse: separate; border-spacing: 0; }
-#assoc-tbody td { border-left: none; border-right: none; }
-#assoc-tbody td.as-name { border-left: 1px solid #dee2e6; border-right: 1px solid #eef0f3; }
-#assoc-tbody tr.as-row:not(.as-nextassoc):not(:first-child) > td { border-top: 12px solid #e9ecef; }
-#assoc-tbody tr.as-detail + tr.as-row > td { border-top: 12px solid #e9ecef; }
+.as-tbl:has(#assoc-tbody) th { border: none; border-right: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6; }
+.as-tbl:has(#assoc-tbody) thead tr:first-child th { border-top: 1px solid #dee2e6; }
+.as-tbl:has(#assoc-tbody) thead tr:first-child th:first-child { border-left: 1px solid #dee2e6; }
+#assoc-tbody td { border: none; border-right: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef; }
+#assoc-tbody td.as-name, #assoc-tbody tr.as-detail > td { border-left: 1px solid #ced4da; }
+#assoc-tbody tr > td:last-child { border-right: 1px solid #ced4da; }
+/* 사람 사이 빈 줄 (선 없음) · 사람 첫 줄 위에 테두리 */
+#assoc-tbody tr.as-gap > td { height: 10px; padding: 0; border: none !important; background: #fff !important; }
+#assoc-tbody tr.as-gap + tr.as-row > td { border-top: 1px solid #ced4da; }
 #assoc-tbody tr.as-alt > td { background: #eef3fb; }
-#assoc-tbody tr.as-row.hov > td { background: #edf2ff; }
-#assoc-tbody tr.as-row.open > td { background: #e7efff; }
+#assoc-tbody tr.as-row.hov > td { background: #e5edff; }
+#assoc-tbody tr.as-row.open > td { background: #dfe8ff; }
+#assoc-tbody td .as-ccs { flex-wrap: nowrap; }
+/* 전체 명단: 교육 상태 · 연도 칸도 가운데 정렬 */
+#assoc-tbody td.l, #assoc-tbody td.as-ycell { text-align: center; }
+#assoc-tbody td .as-ccs { justify-content: center; }
