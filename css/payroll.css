@@ -664,7 +664,7 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .as-drow .k small { display: block; font-weight: normal; color: #868e96; font-size: 11px; }
 .as-drow .red { color: #e03131; font-weight: bold; }
 /* 펼쳐보기: 칸 고정 표 - 과정 | 교육 날짜 | 상태 | 만료 | 다음 접수 */
-.as-drawer .as-drow { grid-template-columns: 170px 150px 150px 150px 200px minmax(160px, 1fr); gap: 14px; }
+.as-drawer .as-drow { grid-template-columns: 170px 120px 90px 100px 320px minmax(160px, 1fr); gap: 14px; }
 .as-drow .c-note .as-note { width: 100%; box-sizing: border-box; height: 30px; padding: 4px 10px; border: 1px solid #e9ecef; border-radius: 8px; font-size: 12.5px; background: #fcfcfd; transition: border-color .2s, background .2s; }
 .as-drow .c-note .as-note:hover { border-color: #ced4da; }
 .as-drow .c-note .as-note:focus { border-color: #4c6ef5; background: #fff; outline: none; }
@@ -674,6 +674,8 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .as-drow .c-date { font-variant-numeric: tabular-nums; }
 /* 교육 날짜 · 상태 · 만료 · 다음 접수 칸 이름과 값은 가운데 정렬 */
 .as-drow .c-date, .as-drow .c-st, .as-drow .c-exp, .as-drow .c-ap, .as-drow.as-dhead > span:nth-child(n+2):nth-child(-n+5) { text-align: center; }
+/* 만료와 다음 접수 사이 띄우기 (빈칸 2개만큼) */
+.as-drow .c-ap, .as-drow.as-dhead > span:nth-child(5) { padding-left: 120px; }
 .as-drow .c-date small { display: block; font-size: 11px; }
 .as-drow .c-exp b, .as-drow .c-ap b { display: inline-block; padding: 3px 10px; border-radius: 12px; background: #f1f3f5; color: #495057; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .as-drow .c-ap b small { font-weight: normal; }
