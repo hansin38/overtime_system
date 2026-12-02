@@ -216,7 +216,7 @@ function buildAssocMembers(people, eduById) {
             assocs: ASSOCS.map(a => a.k).filter(k => keys.includes(k)),
             assocReg: (c.assocReg && typeof c.assocReg === 'object') ? c.assocReg : null,
             field: c.field || '', grade: c.grade || '', companyReg: c.companyReg ?? null, license: c.license || '', licenseDate: c.licenseDate || '',
-            edu: e.edu || {}, memo: e.memo || '', req: (e.req && typeof e.req === 'object') ? e.req : null,
+            edu: e.edu || {}, memo: e.memo || '', notes: (e.notes && typeof e.notes === 'object') ? e.notes : {}, req: (e.req && typeof e.req === 'object') ? e.req : null,
         };
     }).filter(m => m.assocs.length || EDU_SLOTS.some(s => eduRecs(m, s.k).length));
 }
@@ -347,7 +347,7 @@ const hasNeed = (m) => EDU_SLOTS.some(s => { const r = eduRecs(m, s.k)[0]; retur
 
 // ------------------------------------------
 // 📅 다음 교육 신청 (교육 신청 탭 · 명단 맨 오른쪽 칸)
-//  - 설계 1·2 · 감리 1·2 (전기기술인협회 · 정보통신공사협회): 연초 일괄 접수 → 유효기간 만료 6개월 전이 속한 해의 1월 접수
+//  - 설계 1·2 · 감리 1·2 (전기기술인협회 · 정보통신공사협회): 연초 일괄 접수 → 유효기간이 끝나는 해의 1월 접수 (6개월 전 조건 없음, 2026-12-02)
 //  - 기타 교육 · 철도운전: 수시 → 유효기간 만료 6개월 전까지 신청
 //  - 무효(유효기간 지남)면 '지금 신청' · 원래 1월 접수가 지났으면 다음 1월 접수에 '촉박', 그 전에 만료되면 '접수 놓침'
 // ------------------------------------------
@@ -455,7 +455,7 @@ function missingInfoOf(m, k) {
     const year = assocApplyYears()[0];
     const applied = ['신청완료', '신청대기'].includes(latest.status);
     return { k, exp: '', applied, missing: true, assoc, label: courseName(assoc, k), kind: JAN_BATCH_SLOTS.includes(k) ? 'jan' : 'any',
-        year, sortKey: `${year}-01-00`, date: JAN_BATCH_SLOTS.includes(k) ? '' : asToday(), window: '1월~12월',
+        year, sortKey: `${year}-01-00`, date: JAN_BATCH_SLOTS.includes(k) ? '' : asToday(), window: '',
         text: JAN_BATCH_SLOTS.includes(k) ? `${String(year).slice(2)}년 1월 접수 (미이수)` : '신청필요 (미이수)', cls: 'soon' };
 }
 function applyInfoOf(m, k) {
@@ -470,20 +470,11 @@ function applyInfoOf(m, k) {
     const base = { k, exp, applied, assoc, label: courseName(assoc, k) };
     if (exp < today) return { ...base, kind: 'now', year: thisYear, sortKey: '0', text: '지금 신청 (무효)', cls: 'bad' };
     if (JAN_BATCH_SLOTS.includes(k)) {
-        const year = Number(applyBy.slice(0, 4));
-        // 교육 받을 기간(window): 그 해 1월(접수 열림) ~ 만료 6개월 전 달
-        // 원래 접수할 1월이 이미 지났으면(올해 2월 이후 포함) → 다음 1월 접수로 넘기고 기간은 1월 ~ 만료되는 달(다음 해면 12월)
-        //   다음 1월 접수가 만료일보다 늦으면 '접수 놓침'(빨강)
-        if (year < thisYear || (year === thisYear && Number(today.slice(5, 7)) > 1)) {
-            const nextBatch = Number(today.slice(5, 7)) > 1 ? thisYear + 1 : thisYear;
-            if (exp >= `${nextBatch}-01-01`) {
-                const toM = Number(exp.slice(0, 4)) > nextBatch ? 12 : Number(exp.slice(5, 7));
-                return { ...base, kind: 'jan', tight: true, year: nextBatch, sortKey: `${nextBatch}-01-00`, window: toM > 1 ? `1월~${toM}월` : '1월', text: `${String(nextBatch).slice(2)}년 1월 접수`, cls: 'soon' };
-            }
+        // 만료되는 해의 1월에 접수 · 그 1월이 이미 지났으면(만료되는 해 2월 이후) '접수 놓침'
+        const year = Number(exp.slice(0, 4));
+        if (year < thisYear || (year === thisYear && Number(today.slice(5, 7)) > 1))
             return { ...base, kind: 'missed', year: thisYear, sortKey: '1', text: '1월 접수 놓침 · 추가 접수 확인', cls: 'bad' };
-        }
-        const toM = Number(applyBy.slice(5, 7));
-        return { ...base, kind: 'jan', year, sortKey: `${year}-01-${pad2(toM)}`, window: toM > 1 ? `1월~${toM}월` : '1월', text: `${String(year).slice(2)}년 1월 접수`, cls: year === thisYear ? 'soon' : 'ok' };
+        return { ...base, kind: 'jan', year, sortKey: `${year}-01-${exp.slice(5, 7)}`, window: '', text: `${String(year).slice(2)}년 1월 접수`, cls: year === thisYear ? 'soon' : 'ok' };
     }
     const late = applyBy < today;
     return { ...base, kind: 'any', year: late ? thisYear : Number(applyBy.slice(0, 4)), date: applyBy, sortKey: late ? '2' : applyBy,
@@ -653,7 +644,7 @@ function todoCardHtml(i) {
         what = `${course} → <b>지금 바로 신청</b> (신청 권장일 ${monthDay(i.date)} 지남)`;
         why = `${fullDate(i.exp)}까지 유효 · 끝나기 6개월 전에 신청해 두는 게 좋아요`;
     } else if (i.kind === 'jan') {
-        what = `${course} → <b>${i.year}년 1월 접수</b>, ${windowText(i.window)} 중 교육 받기`;
+        what = `${course} → <b>${i.year}년 1월 접수</b>`;
         why = `지금 교육은 ${fullDate(i.exp)}까지 유효`;
     } else {
         what = `${course} → <b>${fullDate(i.date)}까지 신청</b>`;
@@ -709,7 +700,7 @@ function todoChipText(i) {
     if (i.missing) return '미이수';
     if (i.kind === 'now') return '무효';
     if (i.kind === 'missed') return '접수 놓침';
-    if (i.kind === 'jan') return windowText(i.window);
+    if (i.kind === 'jan') return `${String(i.year).slice(2)}년 1월`;
     return isUrgent(i) ? '권장일 지남' : `${Number(i.date.slice(5, 7))}/${Number(i.date.slice(8, 10))}까지`;
 }
 function todoRowsHtml(list, g) {
@@ -727,7 +718,7 @@ function downloadAssocApplyExcel() {
     const gOrder = { now: 0, jan: 1, any: 2, done: 3 };
     const items = assocApplyItems(year).sort((a, b) => gOrder[todoGroupOf(a)] - gOrder[todoGroupOf(b)] || a.sortKey.localeCompare(b.sortKey) || a.m.name.localeCompare(b.m.name, 'ko'));
     const when = (i) => i.applied ? '신청완료' : i.kind === 'now' ? '지금 바로' : i.kind === 'missed' ? '지금 바로 (협회에 추가 접수 확인)' : i.kind === 'jan' ? `${i.year}년 1월 접수` : isUrgent(i) ? `지금 바로 (권장일 ${i.date} 지남)` : `${i.date}까지`;
-    const until = (i) => i.kind === 'jan' ? `${windowText(i.window)} 중` : i.exp ? `${i.exp} 전` : '';
+    const until = (i) => i.exp ? `${i.exp} 전` : '';
     const rows = items.map(i => [gName[todoGroupOf(i)], i.m.name, i.m.department || '', i.m.position || '', i.assoc, i.label, when(i), until(i), i.exp]);
     const ws = XLSX.utils.aoa_to_sheet([['구분', '이름', '부서', '직위', '협회', '과정', '언제 신청', '언제까지 교육', '지금 유효기간'], ...rows]);
     const wb = XLSX.utils.book_new();
@@ -753,24 +744,64 @@ function eduStateCell(m) {
     const html = Object.keys(pill).filter(k => cnt[k]).map(k => `<span class="as-pill ${pill[k][0]}">${pill[k][1]} ${cnt[k]}</span>`).join('');
     return html || '<span class="sub">-</span>';
 }
-// 펼쳐보기: 기본 정보 한 줄 + 교육 칸마다 최근 기록 · 유효기간 · 다음 신청
+// 펼쳐보기: 칸 고정 표 - 과정 | 교육 날짜 | 상태 | 만료 | 다음 접수 | 비고 (2026-12-02)
+// 비고: 과정마다 한 줄 메모 → hr_edu.notes[칸] 에 바로 저장 (수정 창 저장과 따로 - 수정 창은 edu·memo·req 만 덮어씀)
+// 만료 · 다음 접수 칸 (a = 다음 신청 정보 · 필수가 아니라 없으면 만료만, 접수는 '-')
+function drawerNextCells(a, expFallback) {
+    const exp = a ? a.exp : expFallback;
+    const expCell = exp ? `<b class="${exp < asToday() ? 'bad' : 'gray'}">${asShort(exp)}</b>`
+        : a && a.applied ? '<b class="blue">이수 전</b>'   // 신청은 했고 아직 교육 전
+        : a ? '<b class="bad">미이수</b>'                   // 신청도 안 함
+        : '<span class="sub">-</span>';
+    if (!a) return `<span class="c-exp">${expCell}</span><span class="c-ap"><span class="sub">-</span></span>`;
+    const cls = a.applied ? 'blue' : a.cls === 'bad' ? 'bad' : a.cls === 'soon' ? 'warn' : 'gray';
+    const when = a.applied ? '신청완료'
+        : a.kind === 'jan' ? `${String(a.year).slice(2)}년 1월`
+        : a.kind === 'now' ? '지금 바로'
+        : a.kind === 'missed' ? '1월 접수 놓침 · 추가 접수 확인'
+        : isUrgent(a) ? `지금 바로 <small>(${asShort(a.date)} 지남)</small>` : `${asShort(a.date)}까지`;
+    return `<span class="c-exp">${expCell}</span><span class="c-ap"><b class="${cls}">${when}</b></span>`;
+}
+function noteCell(m, k) {
+    const v = (m.notes || {})[k] || '';
+    return `<span class="c-note"><input class="as-note" value="${esc(v)}" data-id="${m.id}" data-k="${k}" placeholder="메모 입력" onclick="event.stopPropagation()" onkeydown="if (event.key === 'Enter') this.blur()" onchange="saveAssocNote(this)"></span>`;
+}
+function saveAssocNote(input) {
+    const id = input.dataset.id, k = input.dataset.k, v = input.value.trim();
+    input.classList.remove('saved', 'err');
+    db.collection('hr_edu').doc(id).set({ notes: { [k]: v }, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
+        .then(() => {
+            const m = AS.members.find(x => x.id === id);
+            if (m) m.notes = { ...(m.notes || {}), [k]: v };
+            AS.eduById[id] = { ...(AS.eduById[id] || {}), notes: { ...((AS.eduById[id] || {}).notes || {}), [k]: v } };
+            input.classList.add('saved');
+            setTimeout(() => input.classList.remove('saved'), 1200);
+        })
+        .catch(err => { console.error('비고 저장 실패:', err); input.classList.add('err'); alert('비고를 저장하지 못했어요.'); });
+}
 function assocDetailHtml(m) {
     const ap = applyInfosOf(m);
-    const rows = EDU_SLOTS.filter(s => eduRecs(m, s.k).length).map(s => {
-        const recs = eduRecs(m, s.k), r = recs[0], st = slotState(m, s.k), exp = slotExpiry(m, s.k);
+    const req = requiredSlotsOf(m);
+    // 기록이 있는 과정 + 필수인데 기록이 없는 과정(→ '신청필요'로 한 줄)
+    const rows = EDU_SLOTS.filter(s => eduRecs(m, s.k).length || req[s.k]).map(s => {
+        const recs = eduRecs(m, s.k), a = ap.find(x => x.k === s.k);
+        if (!recs.length) {
+            return `<div class="as-drow"><span class="k">${courseName(req[s.k], s.k)}<small>${esc(req[s.k])}</small></span>
+                <span class="c-date sub">기록 없음</span><span class="c-st"><span class="as-pill bad">신청필요</span></span>${drawerNextCells(a)}${noteCell(m, s.k)}</div>`;
+        }
+        const r = recs[0], st = slotState(m, s.k);
         const period = r.from ? `${asShort(r.from)}${r.to && r.to !== r.from ? '~' + asShort(r.to).slice(3) : ''}` : '';
         const status = r.status || (r.from ? '이수' : '');
-        const valid = st === 'over' ? `<span class="red">${asShort(exp)} 만료 (무효)</span>` : exp && st === 'ok' ? `~${asShort(exp)} 유효` : '';
-        const a = ap.find(x => x.k === s.k);
-        const apText = !a ? '' : a.applied ? '<span class="as-pill blue">신청완료</span>'
-            : `<span class="as-pill ${a.cls === 'bad' ? 'bad' : a.cls === 'soon' ? 'warn' : 'gray'}">${a.text}${a.window ? ` · ${a.window}` : ''}</span>`;
+        const tag = st === 'over' ? ['bad', '무효'] : st === 'need' ? ['bad', '신청필요'] : st === 'applied' ? ['blue', r.status] : isDone(r) ? ['ok', '유효'] : ['gray', status || '-'];
         return `<div class="as-drow"><span class="k">${courseName(slotAssocLabel(m, s.k), s.k)}<small>${esc(slotAssocLabel(m, s.k))}</small></span>
-            <span>${period ? `${period} ` : ''}${status}${valid ? ` · ${valid}` : ''}${recs.length > 1 ? ` <small class="sub">이전 ${recs.length - 1}건</small>` : ''}</span>${apText}</div>`;
-    }).join('') || '<div class="as-drow"><span class="sub">교육 기록이 없어요</span></div>';
-    const reqTxt = (() => { const r = requiredSlotsOf(m), ks = Object.keys(r); return `필수: ${ks.length ? ks.map(k => courseName(r[k], k)).join('·') : '없음'} (${hasManualReq(m) ? '직접 설정' : '자동'})`; })();
-    const info = [reqTxt, m.grade && `${esc(m.grade)}${m.field ? ` · ${esc(m.field)}` : ''}`, m.companyReg === true ? '회사등록 Y' : m.companyReg === false ? '회사등록 N' : '', m.license && esc(m.license), m.memo && `📝 ${esc(m.memo)}`].filter(Boolean).join('　·　');
-    return `<div class="as-drawer"><div class="as-dh"><b>${esc(m.name)}</b><span class="sub">${info}</span>
-        <button type="button" class="pay-btn sm" onclick="event.stopPropagation(); openAssocModal('${m.id}')">✏️ 수정</button></div>${rows}</div>`;
+            <span class="c-date">${period || '<span class="sub">-</span>'}${recs.length > 1 ? `<small class="sub">이전 ${recs.length - 1}건</small>` : ''}</span>
+            <span class="c-st"><span class="as-pill ${tag[0]}">${esc(tag[1])}</span></span>${drawerNextCells(a, isDone(r) ? slotExpiry(m, s.k) : '')}${noteCell(m, s.k)}</div>`;
+    }).join('');
+    const head = '<div class="as-drow as-dhead"><span>과정</span><span>교육 날짜</span><span>상태</span><span>만료</span><span>다음 접수</span><span>비고</span></div>';
+    // 이름 옆 작은 글씨(필수·등급·자격증)는 뺌 - 필수 과정은 아래 줄로 보임
+    return `<div class="as-drawer"><div class="as-dh"><b>${esc(m.name)}</b>
+        <button type="button" class="pay-btn sm" onclick="event.stopPropagation(); openAssocModal('${m.id}')">✏️ 수정</button></div>
+        ${rows ? head + rows : '<div class="as-drow"><span class="sub">교육 기록이 없어요</span></div>'}</div>`;
 }
 function toggleAssocRow(id) { AS.openId = AS.openId === id ? null : id; renderAssoc(); }
 function toggleAssocMenu(ev) {
