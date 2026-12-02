@@ -497,6 +497,7 @@ function assocGroupsOf(m) {
     EDU_SLOTS.forEach(s => {
         const has = eduRecs(m, s.k).length;
         if (!has && !req[s.k]) return;
+        if (hasManualReq(m) && !req[s.k]) return;   // 필수 교육을 직접 고른 사람은 고른 과정만 (기록이 있어도 안 고른 과정은 숨김 · 펼쳐보기엔 그대로)
         const label = has ? slotAssocLabel(m, s.k) : req[s.k];
         (groups[label] = groups[label] || []).push(s.k);
     });
