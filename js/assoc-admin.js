@@ -222,10 +222,10 @@ function buildAssocMembers(people, eduById) {
 }
 function assocLoadError(err) {
     console.error('협회 관리 불러오기 실패:', err);
-    document.getElementById('assoc-tbody').innerHTML = `<tr><td colspan="5" style="color: var(--danger-color);">협회 관리를 불러오지 못했어요.${err && err.code === 'permission-denied' ? '<br><small>Firebase 콘솔 > Firestore > 규칙에 hr_ 규칙(관리자만)을 게시했는지 확인해 주세요.</small>' : ''}</td></tr>`;
+    document.getElementById('assoc-tbody').innerHTML = `<tr><td colspan="6" style="color: var(--danger-color);">협회 관리를 불러오지 못했어요.${err && err.code === 'permission-denied' ? '<br><small>Firebase 콘솔 > Firestore > 규칙에 hr_ 규칙(관리자만)을 게시했는지 확인해 주세요.</small>' : ''}</td></tr>`;
 }
 function openAssocTab() {
-    document.getElementById('assoc-tbody').innerHTML = `<tr><td colspan="5" style="color: #888;">불러오는 중...</td></tr>`;
+    document.getElementById('assoc-tbody').innerHTML = `<tr><td colspan="6" style="color: #888;">불러오는 중...</td></tr>`;
     Promise.all([loadHrForAssoc(), db.collection('hr_edu').get(), db.collection('hr_meta').doc('assoc').get()]).then(([people, eduSnap, meta]) => {
         AS.people = people;
         AS.eduById = {};
@@ -486,13 +486,61 @@ function applyInfosOf(m) {
     return EDU_SLOTS.filter(s => !req || req[s.k]).map(s => applyInfoOf(m, s.k)).filter(Boolean).sort((a, b) => (a.applied - b.applied) || a.sortKey.localeCompare(b.sortKey));
 }
 // 명단 맨 오른쪽 칸: 가장 급한 것 하나 (+ 나머지 수)
-function nextApplyCell(m) {
-    const list = applyInfosOf(m);
-    if (!list.length) return '<span class="sub">-</span>';
-    const a = list[0];
-    return `<span class="as-apply ${a.applied ? 'applied' : a.cls}">${a.applied ? '신청완료' : a.text}</span><small>${a.label}${a.window && !a.applied ? ` · 교육 ${a.window}` : ''}${list.length > 1 ? ` · +${list.length - 1}` : ''}</small>`;
+// 📋 명단 (2026-12-02): 사람마다 협회 하나 = 한 줄 → 칸: 이름 | 협회 | 교육 상태 | 다음 교육 신청(3개년)
+//   협회는 '협회' 칸에만(테두리 상자 · 색 없음), 나머지 칸엔 교육명 칩만(색 = 상태) → 협회가 3개면 모든 칸이 3줄로 나란히
+//   교육 상태 칩: 초록 유효 · 빨강 신청필요/무효 · 파랑 신청완료 (보이는 과정 = 기록이 있거나 필수인 과정, 펼쳐보기와 같음)
+const STATE_CHIP = { ok: ['ok', '유효'], over: ['bad', '무효'], need: ['bad', '신청필요'], applied: ['blue', '신청완료'] };
+const courseShort = (assocLabel, k) => courseName(assocLabel, k).replace(/과정$/, '').replace(/^정기교육$/, '정기');
+// 사람의 협회 줄 목록: [{ label, short, slots: [칸] }] - 가입 협회 순서 (과정이 없는 협회도) + 가입 안 했는데 기록만 있는 협회
+function assocGroupsOf(m) {
+    const req = requiredSlotsOf(m), groups = {};
+    EDU_SLOTS.forEach(s => {
+        const has = eduRecs(m, s.k).length;
+        if (!has && !req[s.k]) return;
+        const label = has ? slotAssocLabel(m, s.k) : req[s.k];
+        (groups[label] = groups[label] || []).push(s.k);
+    });
+    const labels = [...ASSOCS.filter(a => (m.assocs || []).includes(a.k) || groups[a.label]).map(a => a.label), ...Object.keys(groups).filter(l => !ASSOCS.some(a => a.label === l))];
+    return labels.map(label => ({ label, short: (ASSOCS.find(a => a.label === label) || {}).short || label, slots: groups[label] || [] }));
 }
-
+// 교육 상태 칸 (협회 한 줄)
+function eduStateChips(m, g) {
+    if (!g.slots.length) return '<span class="sub">교육 없음</span>';
+    return `<div class="as-ccs">${g.slots.map(k => {
+        const [cls, txt] = STATE_CHIP[slotState(m, k)] || ['gray', '-'];
+        return `<span class="as-cc ${cls}" title="${esc(courseName(g.label, k))} · ${txt}">${esc(courseShort(g.label, k))}</span>`;
+    }).join('')}</div>`;
+}
+// 다음 교육 신청 칸 3개 (협회 한 줄): 다가오는 접수 해부터 3개년(오늘 날짜로 자동 · 2월부터 다음 해로)
+//   지금 바로(무효·놓침·기한 지남)는 첫 해 칸에 · 칩 색: 빨강 지금 바로 · 주황 첫 해 · 회색 그 뒤 · 파랑 신청완료 · 3년 뒤 것은 펼쳐보기에서
+function yearApplyCells(m, g) {
+    const years = assocApplyYears().slice(0, 3), first = years[0];
+    const list = applyInfosOf(m).filter(a => a.assoc === g.label);
+    const yearOf = (a) => (isUrgent(a) || (a.kind === 'any' && a.year < first)) ? first : a.year;
+    return years.map(y => {
+        const items = list.filter(a => yearOf(a) === y);
+        if (!items.length) return '<td class="as-ycell"><span class="sub">-</span></td>';
+        return `<td class="as-ycell"><div class="as-ccs">${items.map(a => {
+            const cls = a.applied ? 'blue' : isUrgent(a) ? 'bad' : y === first ? 'warn' : 'gray';
+            const note = a.applied ? '신청완료' : a.kind === 'now' ? '무효 · 지금 바로' : a.kind === 'missed' ? '접수 놓침' : isUrgent(a) ? '지금 바로' : a.kind === 'any' ? `${asShort(a.date).slice(3)}까지` : '';
+            // 칩엔 교육명만 · '무효 · 지금 바로' 같은 설명은 마우스를 올리면 (색으로 급한 정도는 보임)
+            return `<span class="as-cc ${cls}" title="${note ? `${note}\n` : ''}${esc(a.assoc)} ${esc(a.label)}${a.exp ? ` · ${a.exp}까지 유효` : ''}">${esc(courseShort(a.assoc, a.k))}</span>`;
+        }).join('')}</div></td>`;
+    }).join('');
+}
+// 한 사람의 줄들 (이름 칸은 협회 수만큼 세로로 합침)
+function assocPersonRows(m) {
+    const open = AS.openId === m.id;
+    const groups = assocGroupsOf(m);
+    const nameTd = (n) => `<td class="as-name" rowspan="${n}"><b>${esc(m.name)}</b><small>${esc([m.department, m.position].filter(Boolean).join(' · '))}</small></td>`;
+    const tr = (i, inner) => `<tr class="as-row${open ? ' open' : ''}${i ? ' as-nextassoc' : ''}" data-id="${m.id}" onclick="toggleAssocRow('${m.id}')" onmouseenter="hoverAssocRows('${m.id}', true)" onmouseleave="hoverAssocRows('${m.id}', false)" title="눌러서 교육 자세히 보기">${inner}</tr>`;
+    const rows = groups.length
+        ? groups.map((g, i) => tr(i, `${i ? '' : nameTd(groups.length)}<td class="as-acol"><span class="as-an" title="${esc(g.label)}">${esc(g.short)}</span></td><td class="l">${eduStateChips(m, g)}</td>${yearApplyCells(m, g)}`)).join('')
+        : tr(0, `${nameTd(1)}<td class="as-acol"><span class="sub">-</span></td><td class="l"><span class="sub">-</span></td><td class="as-ycell"><span class="sub">-</span></td><td class="as-ycell"><span class="sub">-</span></td><td class="as-ycell"><span class="sub">-</span></td>`);
+    return rows + (open ? `<tr class="as-detail"><td colspan="6">${assocDetailHtml(m)}</td></tr>` : '');
+}
+// 한 사람의 여러 줄을 같이 강조 (마우스 올리면)
+function hoverAssocRows(id, on) { document.querySelectorAll(`#assoc-tbody tr.as-row[data-id="${id}"]`).forEach(tr => tr.classList.toggle('hov', on)); }
 // 교육 신청 탭 (1안: 협회별 → 과정별 → 신청할 사람)
 // 고를 수 있는 해: 1월이면 올해부터, 2월 이후면 다가오는 내년 접수부터 (4년치)
 function assocApplyYears() {
@@ -737,13 +785,6 @@ function slotState(m, k) {
     const exp = slotExpiry(m, k);
     return exp && exp < asToday() ? 'over' : 'ok';
 }
-function eduStateCell(m) {
-    const cnt = { over: 0, need: 0, applied: 0, ok: 0 };
-    EDU_SLOTS.forEach(s => { const st = slotState(m, s.k); if (st) cnt[st]++; });
-    const pill = { over: ['bad', '무효'], need: ['bad', '신청필요'], applied: ['blue', '신청완료'], ok: ['ok', '유효'] };
-    const html = Object.keys(pill).filter(k => cnt[k]).map(k => `<span class="as-pill ${pill[k][0]}">${pill[k][1]} ${cnt[k]}</span>`).join('');
-    return html || '<span class="sub">-</span>';
-}
 // 펼쳐보기: 칸 고정 표 - 과정 | 교육 날짜 | 상태 | 만료 | 다음 접수 | 비고 (2026-12-02)
 // 비고: 과정마다 한 줄 메모 → hr_edu.notes[칸] 에 바로 저장 (수정 창 저장과 따로 - 수정 창은 edu·memo·req 만 덮어씀)
 // 만료 · 다음 접수 칸 (a = 다음 신청 정보 · 필수가 아니라 없으면 만료만, 접수는 '-')
@@ -850,25 +891,17 @@ function renderAssoc() {
         if (x === null || y === null) return x === y ? byName : (x === null ? 1 : -1);
         return AS.sort.dir * String(x).localeCompare(String(y), 'ko') || byName;
     });
-    const th = (k, label) => `<th class="sortable" onclick="sortAssoc('${k}')">${label} <span class="arr${AS.sort.key === k ? ' on' : ''}">${AS.sort.key === k ? (AS.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
-    document.getElementById('assoc-head').innerHTML = `${th('name', '이름')}${th('dept', '부서 · 직위')}<th>협회</th><th>교육 상태</th>${th('due', '다음 교육 신청')}`;
+    const th = (k, label, attr = '') => `<th class="sortable" ${attr} onclick="sortAssoc('${k}')">${label} <span class="arr${AS.sort.key === k ? ' on' : ''}">${AS.sort.key === k ? (AS.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></th>`;
+    // 제목 2줄: '다음 교육 신청' 아래에 다가오는 3개년(오늘 날짜로 자동 - 2월부터 다음 해로 넘어감)
+    document.getElementById('assoc-head').parentElement.innerHTML = `<tr id="assoc-head">${th('name', '이름', 'rowspan="2"')}<th rowspan="2">협회</th><th rowspan="2">교육 상태</th>${th('due', '다음 교육 신청', 'colspan="3"')}</tr>
+        <tr class="as-yhead">${assocApplyYears().slice(0, 3).map(y => `<th>${y}년</th>`).join('')}</tr>`;
     document.getElementById('assoc-count').innerText = `${list.length}명`;
 
     if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="color: #888;">${AS.members.length ? '조건에 맞는 기술자가 없어요' : '아직 명단이 없어요. [⋯] → 직원명단 엑셀에서 가져오기로 한 번에 넣을 수 있어요.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="color: #888;">${AS.members.length ? '조건에 맞는 기술자가 없어요' : '아직 명단이 없어요. [⋯] → 직원명단 엑셀에서 가져오기로 한 번에 넣을 수 있어요.'}</td></tr>`;
         return;
     }
-    tbody.innerHTML = list.map(({ m }) => {
-        const chips = (m.assocs || []).map(k => { const a = ASSOCS.find(x => x.k === k); return a ? `<span class="as-assoc as-${k}" title="${a.label}">${a.short}</span>` : ''; }).join('');
-        const open = AS.openId === m.id;
-        return `<tr class="as-row${open ? ' open' : ''}" onclick="toggleAssocRow('${m.id}')" title="눌러서 교육 자세히 보기">
-            <td><b>${esc(m.name)}</b></td>
-            <td>${esc(m.department || '-')}<small>${esc(m.position || '')}</small></td>
-            <td class="l">${chips || '<span class="sub">-</span>'}</td>
-            <td class="l">${eduStateCell(m)}</td>
-            <td>${nextApplyCell(m)}</td>
-        </tr>${open ? `<tr class="as-detail"><td colspan="5">${assocDetailHtml(m)}</td></tr>` : ''}`;
-    }).join('');
+    tbody.innerHTML = list.map(({ m }) => assocPersonRows(m)).join('');
 }
 
 // ------------------------------------------

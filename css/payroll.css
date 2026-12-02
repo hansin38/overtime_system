@@ -824,3 +824,39 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .as-view-tog { display: inline-flex; border: 1px solid #ced4da; border-radius: 6px; overflow: hidden; }
 .as-view-btn { width: auto; margin: 0; border: 0; background: #fff; color: #495057; padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
 .as-view-btn.on { background: #222; color: #fff; }
+
+/* 📋 협회 명단: 협회 · 교육 상태 칸 (협회 = 테두리 상자·색 없음, 과정 칩 = 상태 색) */
+.as-ag { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+.as-an { flex: none; min-width: 64px; text-align: center; padding: 2px 8px; border: 1.5px solid #868e96; border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: #343a40; white-space: nowrap; }
+.as-ccs { display: flex; flex-wrap: wrap; gap: 4px; }
+.as-cc { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #f1f3f5; color: #495057; white-space: nowrap; }
+.as-cc.ok { background: #ebfbee; color: #2b8a3e; }
+.as-cc.bad { background: #fff5f5; color: #e03131; }
+.as-cc.blue { background: #e7f5ff; color: #1971c2; }
+/* 다음 교육 신청 칸: [언제] 무슨 과정 */
+.as-nap { display: flex; align-items: center; gap: 8px; padding: 2px 0; text-align: left; }
+.as-napw { flex: none; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; background: #f1f3f5; color: #495057; white-space: nowrap; }
+.as-napw.soon { background: #fff4e6; color: #d9480f; }
+.as-napw.bad { background: #fff5f5; color: #e03131; }
+.as-napw.applied { background: #e7f5ff; color: #1971c2; }
+.as-napc { font-size: 12.5px; color: #343a40; }
+/* 다음 교육 신청 칸 칩: 과정 + 언제 */
+.as-cc em { font-style: normal; font-weight: normal; margin-left: 6px; opacity: .85; }
+.as-cc.warn { background: #fff4e6; color: #d9480f; }
+.as-tbl td .as-ag { text-align: left; }
+/* 연도별 신청 칸 3개: 그 해에 신청할 과정 칩 ('협회 과정') */
+.as-tbl td.as-ycell { text-align: left; vertical-align: middle; min-width: 150px; }
+.as-ycell .as-ag + .as-ag { margin-top: 2px; }
+.as-cc b { font-weight: 800; margin-right: 2px; }
+/* 다음 교육 신청: 제목 2줄 (아래 줄 = 연도) · 칩은 옆으로 한 줄 */
+.as-tbl tr.as-yhead th { font-size: 12.5px; padding: 6px 8px; color: #495057; }
+.as-ycell .as-ccs { flex-wrap: nowrap; }
+.as-tbl td.as-ycell { white-space: nowrap; }
+/* 📋 명단: 사람마다 협회 하나 = 한 줄 (이름 칸은 세로로 합침) */
+.as-tbl td.as-name { vertical-align: middle; }
+.as-tbl td.as-acol { width: 90px; }
+.as-tbl tr.as-nextassoc td { border-top: 1px dashed #e9ecef; }
+.as-row.hov td { background: #f8faff; }
+.as-row.open.hov td { background: #eef4ff; }
+.as-tbl td.as-acol { width: 1%; white-space: nowrap; }
+.as-tbl td.as-ycell + td.as-ycell, .as-tbl td.as-ycell { width: 18%; }
