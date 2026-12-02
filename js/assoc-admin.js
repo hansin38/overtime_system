@@ -374,10 +374,11 @@ function slotAssocLabel(m, k) {
     return a ? a.label : (asText(text).replace(/^\(사\)/, '') || (k === 'drive' ? '철도운전협회' : '기타 협회'));
 }
 // 협회별 과정 이름 (화면에 보이는 이름) - 칸 기본 이름은 EDU_SLOTS.label
-//   전기기술인협회: 설계기본과정·설계심화과정·감리기본과정·감리심화과정 (1 = 기본) · 정보통신공사협회: 설계 (1)·(2) 그대로
+//   전기기술인협회: 설계기본과정·설계심화과정·감리기본과정·감리심화과정 (1 = 기본) · 정보통신공사협회: 교육 (1)·(2) (설계·감리 구분 없이 2과정, 2026-12-02)
 //   전기철도협회·철도운전협회·철도신호협회: 정기교육
 const COURSE_NAMES = {
     '전기기술인협회': { d1: '설계기본과정', d2: '설계심화과정', s1: '감리기본과정', s2: '감리심화과정' },
+    '정보통신공사협회': { d1: '교육 (1)', d2: '교육 (2)' },
     '전기철도협회': { etc: '정기교육', drive: '정기교육' },
     '철도운전협회': { etc: '정기교육', drive: '정기교육' },
     '철도신호협회': { etc: '정기교육', drive: '정기교육' },
@@ -388,7 +389,7 @@ function courseName(assocLabel, k) {
 // 칸 하나의 다음 신청 정보: { k, kind: now|missed|jan|any, year, date, applied, sortKey, text, cls }
 // 📌 필수 과정: 직원경력의 협회 · 분야로 정해짐 → 이수 기록이 없으면 '신청필요(미이수)'
 //   전기기술인협회: 분야에 '설계' → 설계기본·설계심화 / '감리' → 감리기본·감리심화 (설계/감리면 넷 다)
-//   정보통신공사협회: 분야에 '설계' → 설계 (1)·(2) / '감리' → 감리 (1)·(2)
+//   정보통신공사협회: 설계든 감리든(둘 다여도) 교육 (1)·(2) 2과정만 (설계·감리 칸 1·2를 그대로 씀)
 //   철도신호 · 전기철도 · 철도운전협회: 정기교육 1회 (3년마다 1번)
 //   (협회에 기술자로 등록됐으면 그 분야 교육은 무조건 이수 - 2026-11-24 확인)
 // ✋ 직원별 직접 설정(hr_edu.req = { 칸: 협회 }, 2026-12-02)이 있으면 자동 대신 그것만 필수
@@ -396,7 +397,7 @@ function courseName(assocLabel, k) {
 // 엑셀 '교육이수현황' 구분 칸(설계만·감리/기타·통신 …)도 가져올 때 이 설정으로 바뀜 (reqFromScope)
 const REQ_ASSOC_CHOICES = {
     d1: ['전기기술인협회', '정보통신공사협회'], d2: ['전기기술인협회', '정보통신공사협회'],
-    s1: ['전기기술인협회', '정보통신공사협회'], s2: ['전기기술인협회', '정보통신공사협회'],
+    s1: ['전기기술인협회'], s2: ['전기기술인협회'],
     etc: ['전기철도협회', '철도신호협회'], drive: ['철도운전협회'],
 };
 const hasManualReq = (m) => !!(m && m.req && typeof m.req === 'object');
@@ -408,7 +409,7 @@ function requiredSlotsOf(m) {
     }
     return autoRequiredSlotsOf(m);
 }
-// 엑셀 구분 칸 → 필수 설정 ('통신' = 정보통신 설계 (1)·(2) · '기타' = 기타 칸 협회(없으면 전기철도) · 철도운전 기록 협회가 있으면 철도운전도)
+// 엑셀 구분 칸 → 필수 설정 ('통신' = 정보통신 교육 (1)·(2) · '기타' = 기타 칸 협회(없으면 전기철도) · 철도운전 기록 협회가 있으면 철도운전도)
 function reqFromScope(scope, etcAssoc, driveAssoc) {
     const t = asText(scope);
     if (!t) return null;
@@ -434,8 +435,7 @@ function autoRequiredSlotsOf(m) {
         if (elec.includes('감리')) { out.s1 = '전기기술인협회'; out.s2 = '전기기술인협회'; }
     }
     if (assocs.includes('ict')) {
-        if (ict.includes('설계')) { out.d1 = out.d1 || '정보통신공사협회'; out.d2 = out.d2 || '정보통신공사협회'; }
-        if (ict.includes('감리')) { out.s1 = out.s1 || '정보통신공사협회'; out.s2 = out.s2 || '정보통신공사협회'; }
+        if (ict.length) { out.d1 = out.d1 || '정보통신공사협회'; out.d2 = out.d2 || '정보통신공사협회'; }
     }
     // 철도신호·전기철도협회 → 기타 칸 정기교육 1회, 철도운전협회 → 철도운전 칸 정기교육 1회 (3년마다)
     if (assocs.includes('sig')) out.etc = '철도신호협회';
@@ -872,7 +872,9 @@ function eduRecRowHtml(k, r, kind) {
 // 카드 제목: 기록이 있으면 그 협회의 과정 이름, 없으면 (전기기술인협회 회원의 설계·감리는 전기 과정 이름) 기본 이름
 function eduSlotTitle(m, s) {
     if (eduRecs(m, s.k).length) return courseName(slotAssocLabel(m, s.k), s.k);
-    return JAN_BATCH_SLOTS.includes(s.k) && (m.assocs || []).includes('elec') ? courseName('전기기술인협회', s.k) : s.label;
+    if (JAN_BATCH_SLOTS.includes(s.k) && (m.assocs || []).includes('elec')) return courseName('전기기술인협회', s.k);
+    if (['d1', 'd2'].includes(s.k) && (m.assocs || []).includes('ict')) return courseName('정보통신공사협회', s.k);
+    return s.label;
 }
 function eduSlotHtml(m, s) {
     const recs = eduRecs(m, s.k);
@@ -966,7 +968,7 @@ const REQ_PRESETS = [
     { label: '설계만', req: { d1: '전기기술인협회', d2: '전기기술인협회' } },
     { label: '감리만', req: { s1: '전기기술인협회', s2: '전기기술인협회' } },
     { label: '설계 + 감리', req: { d1: '전기기술인협회', d2: '전기기술인협회', s1: '전기기술인협회', s2: '전기기술인협회' } },
-    { label: '통신 (설계 1·2)', req: { d1: '정보통신공사협회', d2: '정보통신공사협회' } },
+    { label: '통신 (교육 1·2)', req: { d1: '정보통신공사협회', d2: '정보통신공사협회' } },
     { label: '필수 없음', req: {} },
 ];
 function reqEditorHtml(m) {
