@@ -197,6 +197,22 @@ function downloadHrExcel(kind) {
 // ------------------------------------------
 const HR_DEGREES = ['고졸', '전문대졸', '학사', '석사', '박사'];
 // 구분(협회) 글자 → 협회 이름 목록 (협회 관리와 같은 6개 · 저장은 '전기기술인협회, 전기철도협회' 처럼)
+// 📝 협회별 등록 분야 (전기기술인협회 · 정보통신공사협회만): career.assocReg = { elec: ['설계','감리'], ict: ['설계'] } (2026-12-02)
+//   협회 관리의 필수 교육(자동): 설계 → 설계 (1)·(2), 감리 → 감리 (1)·(2) · 저장한 적 없으면 분야 칸 글자로 추측
+const HR_REG_ASSOCS = ['elec', 'ict'];
+const HR_REG_KINDS = ['설계', '감리'];
+function hrRegOf(career, k) {
+    const c = career || {}, r = c.assocReg && c.assocReg[k];
+    if (Array.isArray(r)) return HR_REG_KINDS.filter(x => r.includes(x));
+    return HR_REG_KINDS.filter(x => String(c.field || '').includes(x));
+}
+// 변경 기록용 글자: '전기기술인협회 설계/감리 · 정보통신공사협회 설계'
+const hrRegText = (reg, keys) => HR_REG_ASSOCS.filter(k => keys.includes(k)).map(k => `${ASSOCS.find(a => a.k === k).label} ${(reg[k] || []).join('/') || '(없음)'}`).join(' · ');
+function hrPickedReg(box) {
+    const reg = {};
+    HR_REG_ASSOCS.forEach(k => { reg[k] = Array.from(box.querySelectorAll(`.hr-reg[data-assoc="${k}"] input:checked`)).map(i => i.value); });
+    return reg;
+}
 const hrAssocLabels = (text) => assocKeysFrom(text).map(k => ASSOCS.find(a => a.k === k).label).join(', ');
 const HR_FIELDS = {
     info: [
@@ -236,7 +252,12 @@ function openHrModal(id = null, tab = 'info') {
         const input = pickList
             ? `<select id="${id2}" data-orig="${esc(v)}" onchange="onHrPick(this, '${f.label}')"><option value="">-</option>${pickList.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}${v && !pickList.includes(v) ? `<option selected>${esc(v)}</option>` : ''}<option value="__new__">＋ 직접 입력</option></select>`
             : f.assoc
-            ? `<div id="${id2}" class="hr-assoc-picks" data-orig="${esc(hrAssocLabels(v))}">${ASSOCS.map(a => `<label class="lvimp-emp"><input type="checkbox" value="${a.k}" ${assocKeysFrom(v).includes(a.k) ? 'checked' : ''} onchange="markHrAssoc('${id2}')"> ${a.label}</label>`).join('')}</div>`
+            ? `<div id="${id2}" class="hr-assoc-picks" data-orig="${esc(hrAssocLabels(v))}" data-orig-reg="${esc(hrRegText(Object.fromEntries(HR_REG_ASSOCS.map(k => [k, hrRegOf(p && p.career, k)])), HR_REG_ASSOCS))}">${ASSOCS.map(a => {
+                const pill = `<label class="lvimp-emp"><input type="checkbox" value="${a.k}" ${assocKeysFrom(v).includes(a.k) ? 'checked' : ''} onchange="markHrAssoc('${id2}')"> ${a.label}</label>`;
+                if (!HR_REG_ASSOCS.includes(a.k)) return pill;
+                const reg = hrRegOf(p && p.career, a.k);
+                return `<span class="hr-assoc-grp">${pill}<span class="hr-reg" data-assoc="${a.k}" title="이 협회에 등록된 분야 - 협회 관리의 필수 교육으로 쓰여요">${HR_REG_KINDS.map(x => `<label><input type="checkbox" value="${x}" ${reg.includes(x) ? 'checked' : ''} onchange="markHrAssoc('${id2}')"> ${x}</label>`).join('')}</span></span>`;
+            }).join('')}</div>`
             : f.options
             ? `<select id="${id2}" data-orig="${esc(v)}" onchange="markHrChange(this)">${f.options.map(o => `<option value="${o}" ${o === v ? 'selected' : ''}>${o || '-'}</option>`).join('')}${v && !f.options.includes(v) ? `<option selected>${esc(v)}</option>` : ''}</select>`
             : `<input id="${id2}" ${f.type ? `type="${f.type}"` : ''} ${f.list ? `list="${f.list}"` : ''} value="${esc(v)}" data-orig="${esc(v)}" placeholder="${esc(f.ph || '')}" oninput="markHrChange(this)">`;
@@ -268,7 +289,10 @@ function switchHrModalTab(tab) {
         document.getElementById(`hrm-tab-${t}`).classList.toggle('on', t === tab);
     });
 }
-function markHrAssoc(id) { const box = document.getElementById(id); box.classList.toggle('chg', hrPickedAssoc(box) !== (box.dataset.orig || '')); }
+function markHrAssoc(id) {
+    const box = document.getElementById(id);
+    box.classList.toggle('chg', hrPickedAssoc(box) !== (box.dataset.orig || '') || hrRegText(hrPickedReg(box), HR_REG_ASSOCS) !== (box.dataset.origReg || ''));
+}
 const hrPickedAssoc = (box) => Array.from(box.querySelectorAll('input:checked')).map(i => ASSOCS.find(a => a.k === i.value).label).join(', ');
 function onHrPick(sel, label) {
     if (sel.value === '__new__') {
@@ -305,6 +329,17 @@ function saveHrModal() {
     if (p && p.name !== name) changes.push({ label: '이름', from: p.name, to: name });
     const info = pick('info');
     const careerOut = { ...pick('career'), department: info.department, position: info.position };   // 부서·직급은 기본정보와 같게
+    // 전기기술인 · 정보통신 협회의 설계/감리 등록 (고른 협회만 저장)
+    const regBox = document.getElementById('hrf-career-group');
+    if (regBox) {
+        const keys = assocKeysFrom(careerOut.group), now = hrPickedReg(regBox);
+        const before = Object.fromEntries(HR_REG_ASSOCS.map(k => [k, hrRegOf(p && p.career, k)]));
+        const tBefore = hrRegText(before, keys), tAfter = hrRegText(now, keys);
+        const assocReg = {};
+        HR_REG_ASSOCS.filter(k => keys.includes(k)).forEach(k => { assocReg[k] = now[k]; });
+        if (tBefore !== tAfter) changes.push({ label: '[경력] 협회 등록 분야', from: tBefore, to: tAfter });
+        if (tBefore !== tAfter || (p && p.career && p.career.assocReg) || Object.keys(assocReg).length) careerOut.assocReg = assocReg;
+    }
     const careerHasValue = HR_FIELDS.career.some(f => { const v = careerOut[f.k]; return v !== '' && v !== null && v !== undefined && !['position', 'department'].includes(f.k); });
     const career = (p && p.career) || careerHasValue ? careerOut : null;
     if (p && !changes.length) { closeHrModal(); return; }

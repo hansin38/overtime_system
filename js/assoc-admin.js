@@ -214,6 +214,7 @@ function buildAssocMembers(people, eduById) {
             id: p.id, name: p.name, department: i.department || c.department || '', position: i.position || c.position || '',
             hireDate: i.hireDate || '', birth: i.birth || '', phone: i.phone || '', email: i.email || '',
             assocs: ASSOCS.map(a => a.k).filter(k => keys.includes(k)),
+            assocReg: (c.assocReg && typeof c.assocReg === 'object') ? c.assocReg : null,
             field: c.field || '', grade: c.grade || '', companyReg: c.companyReg ?? null, license: c.license || '', licenseDate: c.licenseDate || '',
             edu: e.edu || {}, memo: e.memo || '', req: (e.req && typeof e.req === 'object') ? e.req : null,
         };
@@ -421,16 +422,20 @@ function reqFromScope(scope, etcAssoc, driveAssoc) {
     if (assocKeysFrom(driveAssoc).includes('drive')) req.drive = '철도운전협회';
     return req;
 }
+function assocRegOf(m, k) {
+    return (m.assocReg && Array.isArray(m.assocReg[k])) ? m.assocReg[k] : ['설계', '감리'].filter(x => String(m.field || '').includes(x));
+}
 function autoRequiredSlotsOf(m) {
-    const out = {}, field = String(m.field || ''), assocs = m.assocs || [];
-    const design = /설계/.test(field), supervise = /감리/.test(field);
+    const out = {}, assocs = m.assocs || [];
+    // 인사자격 직원경력에서 협회마다 체크한 설계·감리 (체크 저장 전이면 분야 칸 글자로)
+    const elec = assocRegOf(m, 'elec'), ict = assocRegOf(m, 'ict');
     if (assocs.includes('elec')) {
-        if (design) { out.d1 = '전기기술인협회'; out.d2 = '전기기술인협회'; }
-        if (supervise) { out.s1 = '전기기술인협회'; out.s2 = '전기기술인협회'; }
+        if (elec.includes('설계')) { out.d1 = '전기기술인협회'; out.d2 = '전기기술인협회'; }
+        if (elec.includes('감리')) { out.s1 = '전기기술인협회'; out.s2 = '전기기술인협회'; }
     }
     if (assocs.includes('ict')) {
-        if (design) { out.d1 = out.d1 || '정보통신공사협회'; out.d2 = out.d2 || '정보통신공사협회'; }
-        if (supervise) { out.s1 = out.s1 || '정보통신공사협회'; out.s2 = out.s2 || '정보통신공사협회'; }
+        if (ict.includes('설계')) { out.d1 = out.d1 || '정보통신공사협회'; out.d2 = out.d2 || '정보통신공사협회'; }
+        if (ict.includes('감리')) { out.s1 = out.s1 || '정보통신공사협회'; out.s2 = out.s2 || '정보통신공사협회'; }
     }
     // 철도신호·전기철도협회 → 기타 칸 정기교육 1회, 철도운전협회 → 철도운전 칸 정기교육 1회 (3년마다)
     if (assocs.includes('sig')) out.etc = '철도신호협회';
@@ -930,7 +935,8 @@ function openAssocModal(id) {
     const m = AS.members.find(x => x.id === id);
     if (!m) return;
     const v = (x) => esc(x || '') || '<span class="sub">-</span>';
-    const chips = (m.assocs || []).map(k => { const a = ASSOCS.find(x => x.k === k); return `<span class="as-assoc as-${k}">${a.short}</span>`; }).join('') || '<span class="sub">-</span>';
+    const regTxt = (k) => { if (!['elec', 'ict'].includes(k)) return ''; const r = assocRegOf(m, k); return ` <small class="sub">${r.length ? r.join('·') : '설계·감리 미선택'}</small>`; };
+    const chips = (m.assocs || []).map(k => { const a = ASSOCS.find(x => x.k === k); return `<span class="as-assoc as-${k}">${a.short}</span>${regTxt(k)}`; }).join(' ') || '<span class="sub">-</span>';
     document.getElementById('assoc-modal-title').innerText = `기술자 정보 · ${m.name}`;
     document.getElementById('assoc-modal-body').innerHTML = `
         <div class="pay-grp"><div class="gh" style="display: flex; align-items: center;">기본 정보 <span class="sub" style="font-weight: normal; font-size: 12px; margin-left: 8px;">직원정보 관리</span>
@@ -975,7 +981,7 @@ function reqEditorHtml(m) {
     };
     return `<div class="pay-grp" id="ae-req-box"><div class="gh">필수 교육 <span class="sub" style="font-weight: normal; font-size: 12px; margin-left: 8px;">이 사람이 꼭 들어야 하는 과정 - 고른 과정만 할 일에 나와요</span></div>
         <div class="as-req-mode">
-            <label><input type="radio" name="ae-req-mode" value="auto" ${manual ? '' : 'checked'} onchange="onReqMode()"> 자동 <small class="sub">(직원경력 분야로 추측)</small></label>
+            <label><input type="radio" name="ae-req-mode" value="auto" ${manual ? '' : 'checked'} onchange="onReqMode()"> 자동 <small class="sub">(인사자격 직원경력에서 체크한 협회 · 설계/감리로)</small></label>
             <label><input type="radio" name="ae-req-mode" value="manual" ${manual ? 'checked' : ''} onchange="onReqMode()"> 직접 고르기</label>
             <span class="as-req-presets">빠른 선택 ${REQ_PRESETS.map((p, i) => `<button type="button" class="pay-btn sm" onclick="applyReqPreset(${i})">${p.label}</button>`).join('')}</span>
         </div>

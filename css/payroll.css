@@ -762,6 +762,12 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .hr-assoc-picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: 8px; }
 .hr-assoc-picks.chg { background: #fff9db; outline: 1px solid #f08c00; }
 #hr-modal-body .hr-assoc-picks input { width: auto; height: auto; }
+/* 전기기술인 · 정보통신 협회 옆 설계/감리 등록 (협회를 체크하면 나타남) */
+.hr-assoc-grp { display: inline-flex; align-items: center; gap: 4px; }
+.hr-reg { display: none; align-items: center; gap: 8px; padding: 3px 10px; border: 1px dashed #91a7ff; border-radius: 16px; background: #f8f9ff; font-size: 12.5px; }
+.hr-assoc-grp:has(> label input:checked) .hr-reg { display: inline-flex; }
+.hr-reg label { display: inline-flex; align-items: center; gap: 3px; margin: 0; cursor: pointer; }
+.hr-reg label:has(input:checked) { color: #3b5bdb; font-weight: bold; }
 /* 협회 관리 수정 창: 사람 정보는 보기만 */
 .as-ro { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; font-size: 13.5px; }
 .as-ro label { display: block; font-size: 12px; color: #868e96; margin-bottom: 2px; }
