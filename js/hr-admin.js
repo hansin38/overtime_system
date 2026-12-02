@@ -293,7 +293,8 @@ function markHrAssoc(id) {
     const box = document.getElementById(id);
     box.classList.toggle('chg', hrPickedAssoc(box) !== (box.dataset.orig || '') || hrRegText(hrPickedReg(box), HR_REG_ASSOCS) !== (box.dataset.origReg || ''));
 }
-const hrPickedAssoc = (box) => Array.from(box.querySelectorAll('input:checked')).map(i => ASSOCS.find(a => a.k === i.value).label).join(', ');
+const hrPickedAssoc = (box) => Array.from(box.querySelectorAll('label.lvimp-emp > input:checked'))   // 협회 칩만 (옆의 설계·감리 체크는 빼고)
+        .map(i => ASSOCS.find(a => a.k === i.value).label).join(', ');
 function onHrPick(sel, label) {
     if (sel.value === '__new__') {
         const v = (prompt(`새 ${label}을(를) 입력해 주세요`) || '').trim();
