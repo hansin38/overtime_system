@@ -537,8 +537,8 @@ function yearApplyCells(m, g) {
         if (!items.length) return '<td class="as-ycell"><span class="sub">-</span></td>';
         // 칩엔 교육명만 · '무효 · 지금 바로' 같은 설명은 마우스를 올리면 (색으로 급한 정도는 보임)
         return `<td class="as-ycell">${chipRow(g.label, items.sort((x, z) => EDU_SLOTS.findIndex(q => q.k === x.k) - EDU_SLOTS.findIndex(q => q.k === z.k)).map(a => {
-            const cls = a.applied ? 'blue' : isUrgent(a) ? 'bad' : y === first ? 'warn' : 'gray';
-            const note = a.applied ? '신청완료' : a.kind === 'now' ? '무효 · 지금 바로' : a.kind === 'missed' ? '접수 놓침' : isUrgent(a) ? '지금 바로' : a.kind === 'any' ? `${asShort(a.date).slice(3)}까지` : '';
+            const cls = a.applied ? 'blue' : (isUrgent(a) || a.missing) ? 'bad' : y === first ? 'warn' : 'gray';   // 신청필요(미이수)도 빨강 - 교육 상태 칸과 같은 색
+            const note = a.applied ? '신청완료' : a.missing ? '신청필요 (미이수)' : a.kind === 'now' ? '무효 · 지금 바로' : a.kind === 'missed' ? '접수 놓침' : isUrgent(a) ? '지금 바로' : a.kind === 'any' ? `${asShort(a.date).slice(3)}까지` : '';
             return { k: a.k, cls, title: `${note ? `${note}\n` : ''}${a.assoc} ${a.label}${a.exp ? ` · ${a.exp}까지 유효` : ''}` };
         }))}</td>`;
     }).join('');
