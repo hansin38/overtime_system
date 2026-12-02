@@ -504,13 +504,27 @@ function assocGroupsOf(m) {
     const labels = [...ASSOCS.filter(a => (m.assocs || []).includes(a.k) || groups[a.label]).map(a => a.label), ...Object.keys(groups).filter(l => !ASSOCS.some(a => a.label === l))];
     return labels.map(label => ({ label, short: (ASSOCS.find(a => a.label === label) || {}).short || label, slots: groups[label] || [] }));
 }
+// 과정 줄 (글씨 위주, 2026-12-02): items = [{ k, cls, title }] - 동그란 칩 없이 글씨만, 색은 문제 있을 때만
+//   cls: ok = 보통 글씨(유효) · warn = 진하게(첫 해 신청) · gray = 흐리게(그 뒤 해) · bad = 빨강 굵게(신청필요·무효·지금 바로) · blue = 파랑(신청완료)
+//   전기기술인협회는 '설계 기본·심화' / '감리 기본·심화' 처럼 묶어서 한 줄씩
+const SLOT_GROUP = { d1: '설계', d2: '설계', s1: '감리', s2: '감리' };
+function chipRow(label, items) {
+    const word = (i, txt) => `<i class="${i.cls}" title="${esc(i.title)}">${esc(txt)}</i>`;
+    const join = (list, f) => list.map(f).join('<span class="as-sepx">·</span>');
+    if (label !== '전기기술인협회') return `<div class="as-tx">${join(items, i => word(i, courseShort(label, i.k)))}</div>`;
+    const grp = (name) => items.filter(i => SLOT_GROUP[i.k] === name);
+    const other = items.filter(i => !SLOT_GROUP[i.k]);
+    // 설계 · 감리 묶음: 제목처럼 2줄 - 위 '설계' / 아래 '기본·심화' (다음 교육 신청 제목과 같은 모양)
+    return `<div class="as-tx as-txg">${['설계', '감리'].filter(n => grp(n).length).map(n =>
+        `<span class="as-cg"><b>${n}</b><span class="as-cgw">${join(grp(n), i => word(i, courseShort(label, i.k).replace(n, '')))}</span></span>`).join('')}${other.length ? join(other, i => word(i, courseShort(label, i.k))) : ''}</div>`;
+}
 // 교육 상태 칸 (협회 한 줄)
 function eduStateChips(m, g) {
     if (!g.slots.length) return '<span class="sub">교육 없음</span>';
-    return `<div class="as-ccs">${g.slots.map(k => {
+    return chipRow(g.label, g.slots.map(k => {
         const [cls, txt] = STATE_CHIP[slotState(m, k)] || ['gray', '-'];
-        return `<span class="as-cc ${cls}" title="${esc(courseName(g.label, k))} · ${txt}">${esc(courseShort(g.label, k))}</span>`;
-    }).join('')}</div>`;
+        return { k, cls, title: `${courseName(g.label, k)} · ${txt}` };
+    }));
 }
 // 다음 교육 신청 칸 3개 (협회 한 줄): 다가오는 접수 해부터 3개년(오늘 날짜로 자동 · 2월부터 다음 해로)
 //   지금 바로(무효·놓침·기한 지남)는 첫 해 칸에 · 칩 색: 빨강 지금 바로 · 주황 첫 해 · 회색 그 뒤 · 파랑 신청완료 · 3년 뒤 것은 펼쳐보기에서
@@ -521,12 +535,12 @@ function yearApplyCells(m, g) {
     return years.map(y => {
         const items = list.filter(a => yearOf(a) === y);
         if (!items.length) return '<td class="as-ycell"><span class="sub">-</span></td>';
-        return `<td class="as-ycell"><div class="as-ccs">${items.map(a => {
+        // 칩엔 교육명만 · '무효 · 지금 바로' 같은 설명은 마우스를 올리면 (색으로 급한 정도는 보임)
+        return `<td class="as-ycell">${chipRow(g.label, items.sort((x, z) => EDU_SLOTS.findIndex(q => q.k === x.k) - EDU_SLOTS.findIndex(q => q.k === z.k)).map(a => {
             const cls = a.applied ? 'blue' : isUrgent(a) ? 'bad' : y === first ? 'warn' : 'gray';
             const note = a.applied ? '신청완료' : a.kind === 'now' ? '무효 · 지금 바로' : a.kind === 'missed' ? '접수 놓침' : isUrgent(a) ? '지금 바로' : a.kind === 'any' ? `${asShort(a.date).slice(3)}까지` : '';
-            // 칩엔 교육명만 · '무효 · 지금 바로' 같은 설명은 마우스를 올리면 (색으로 급한 정도는 보임)
-            return `<span class="as-cc ${cls}" title="${note ? `${note}\n` : ''}${esc(a.assoc)} ${esc(a.label)}${a.exp ? ` · ${a.exp}까지 유효` : ''}">${esc(courseShort(a.assoc, a.k))}</span>`;
-        }).join('')}</div></td>`;
+            return { k: a.k, cls, title: `${note ? `${note}\n` : ''}${a.assoc} ${a.label}${a.exp ? ` · ${a.exp}까지 유효` : ''}` };
+        }))}</td>`;
     }).join('');
 }
 // 한 사람의 줄들 (이름 칸은 협회 수만큼 세로로 합침)
@@ -614,34 +628,81 @@ function renderAssocByAssoc() {
         + `<div class="staff-foot">위쪽 협회 카드를 누르면 그 협회만, 다시 누르면 전체 · 줄을 누르면 수정 창 · 상태 아래 ~날짜 = 유효기간 끝 · 칩에 마우스를 올리면 자세히</div>`;
 }
 // 협회 한 개의 표 (그 협회 사람만) - 전체 명단과 같은 모양 (2026-12-02)
-//   칸: 이름(부서·직위 아래) | 등급 · 분야 | 과정마다 상태 칩(유효·무효·신청필요·신청완료 + 아래 작은 날짜) | 다음 교육 신청(3개년, 그 협회 과정 칩)
+//   전기기술인협회: 이름 | 등급·분야 | 설계(기본·심화) | 감리(기본·심화) | 다음 교육 신청 3개년 - 제목을 설계/감리로 묶고 색·굵은 선으로 구분
+//   철도신호 · 전기철도 · 철도운전협회(정기교육 1개): 이름 | 등급·분야 | 교육 이수일 | 유효기간 | 다음 교육 신청 3개년
+//   그 밖(정보통신 등): 이름 | 등급·분야 | 과정마다 상태 칩 | 다음 교육 신청
 //   필수 교육을 직접 고른 사람의 안 고른 과정은 '필수 아님' · 줄은 번갈아 배경 · 누르면 수정 창
 function assocTableHtml(a) {
     const st = assocStats(a), slots = assocSlotsOf(a, st.members);
     const members = st.members.slice().sort((x, y) => (x.name || '').localeCompare(y.name || '', 'ko'));
     const years = assocApplyYears().slice(0, 3);
+    const rail = ['sig', 'erail', 'drive'].includes(a.k) && slots.length === 1;
+    const notMine = (m, k) => hasManualReq(m) && !requiredSlotsOf(m)[k];
+    // 과정 칸 하나 (글씨 위주): 유효 = 유효기간 날짜만 · 무효 = 빨강 '무효' + 날짜 · 신청필요 = 빨강 · 신청완료 = 파랑 + 날짜
     const cell = (m, k) => {
         const recs = eduRecs(m, k), req = requiredSlotsOf(m);
-        if (hasManualReq(m) && !req[k]) return '<small class="sub">필수 아님</small>';
-        if (!recs.length) return req[k] === a.label ? '<span class="as-cc bad">신청필요</span><small>기록 없음</small>' : '<span class="sub">-</span>';
+        if (notMine(m, k)) return '<small class="sub">필수 아님</small>';
+        if (!recs.length) return req[k] === a.label ? '<span class="as-vx bad">신청필요</span>' : '<span class="sub">-</span>';
         if (slotAssocLabel(m, k) !== a.label) return '<span class="sub">-</span>';
         const r = recs[0], state = slotState(m, k), exp = slotExpiry(m, k);
-        const [cls, txt] = STATE_CHIP[state] || ['gray', r.status || '-'];
-        const sub = state === 'applied' ? (r.from ? asShort(r.from) : '') : state === 'need' ? '' : exp ? `~${asShort(exp)}` : '';
-        return `<span class="as-cc ${cls}" title="${r.from ? `${r.from}${r.to && r.to !== r.from ? `~${r.to}` : ''} 교육` : ''}">${txt}</span>${sub ? `<small>${sub}</small>` : ''}`;
+        const tip = r.from ? `${r.from}${r.to && r.to !== r.from ? `~${r.to}` : ''} 교육` : '';
+        if (state === 'need') return '<span class="as-vx bad">신청필요</span>';
+        if (state === 'applied') return `<span class="as-vx blue" title="${tip}">${esc(r.status)}</span>${r.from ? `<small>${asShort(r.from)}</small>` : ''}`;
+        if (state === 'over') return `<span class="as-vx bad" title="${tip}">무효</span><small class="as-red">${asShort(exp)}</small>`;
+        return exp ? `<span class="as-vx" title="${tip} · 이 날까지 유효">~${asShort(exp)}</span>` : '<span class="sub">-</span>';
     };
+    // 철도 협회: 교육 이수일 칸 · 유효기간 칸
+    const doneCell = (m, k) => {
+        const recs = eduRecs(m, k);
+        if (notMine(m, k)) return '<small class="sub">필수 아님</small>';
+        if (!recs.length) return requiredSlotsOf(m)[k] === a.label ? '<span class="as-vx bad">신청필요</span>' : '<span class="sub">-</span>';
+        // 이수한 날만 (신청완료는 다음 교육 신청 칸에 파란 글씨로 보임)
+        const done = recs.find(isDone);
+        const period = (r) => r.from ? `${asShort(r.from)}${r.to && r.to !== r.from ? '~' + asShort(r.to).slice(3) : ''}` : '';
+        return done ? `<span class="as-dt">${period(done)}</span>` : '<span class="sub">이수 기록 없음</span>';
+    };
+    const expCell = (m, k) => {
+        if (notMine(m, k) || !eduRecs(m, k).length) return '<span class="sub">-</span>';
+        const exp = slotExpiry(m, k);
+        if (!exp) return eduRecs(m, k).find(isDone) ? '<span class="sub">-</span>' : '<span class="as-cc bad">미이수</span>';
+        const d = asDaysTo(exp);
+        return d < 0 ? `<span class="as-exp bad">${asShort(exp)}</span><small class="as-red">무효 · ${-d}일 지남</small>`
+            : d <= ASSOC_SOON_DAYS ? `<span class="as-exp warn">${asShort(exp)}</span><small>${d}일 남음</small>`
+            : `<span class="as-exp">${asShort(exp)}</span>`;
+    };
+    // 제목 · 칸 (협회 종류마다)
+    const elec = a.k === 'elec';
+    const courseCols = rail ? ['done', 'exp'] : slots.map(s => s.k);
+    const groupStart = (k) => elec && k === 's1';   // 감리 시작 칸 앞에 굵은 선
+    const colCls = (k) => elec ? (SLOT_GROUP[k] === '설계' ? 'as-gd' : SLOT_GROUP[k] === '감리' ? 'as-gs' : '') + (groupStart(k) ? ' as-gstart' : '') : '';
+    let head1, head2;
+    if (rail) {
+        head1 = `<th rowspan="2">교육 이수일</th><th rowspan="2">유효기간</th>`;
+        head2 = '';
+    } else if (elec) {
+        const grp = (n) => slots.filter(s => SLOT_GROUP[s.k] === n);
+        head1 = ['설계', '감리'].filter(n => grp(n).length).map(n => `<th colspan="${grp(n).length}" class="${n === '설계' ? 'as-gd' : 'as-gs as-gstart'}">${n}</th>`).join('')
+            + slots.filter(s => !SLOT_GROUP[s.k]).map(s => `<th rowspan="2">${courseShort(a.label, s.k)}</th>`).join('');
+        head2 = slots.filter(s => SLOT_GROUP[s.k]).map(s => `<th class="${colCls(s.k)}">${courseShort(a.label, s.k).replace(SLOT_GROUP[s.k], '')}</th>`).join('');
+    } else {
+        head1 = slots.map(s => `<th rowspan="2">${courseShort(a.label, s.k)}</th>`).join('');
+        head2 = '';
+    }
+    const k0 = slots[0] && slots[0].k;
+    const tds = (m) => rail ? `<td>${doneCell(m, k0)}</td><td>${expCell(m, k0)}</td>`
+        : slots.map(s => `<td class="${colCls(s.k)}">${cell(m, s.k)}</td>`).join('');
     return `<div class="as-asec">
         <div class="as-vhead"><b>${a.label} · ${members.length}명</b>
             ${st.over ? `<span class="as-pill bad">무효 ${st.over}</span>` : ''}${st.target ? `<span class="as-pill warn">${st.first}년 신청 대상 ${st.target}</span>` : ''}
             <button type="button" class="pay-btn sm" style="margin-left: auto;" onclick="downloadAssocViewExcel('${a.k}')">⬇ 엑셀 받기</button></div>
-        <div class="staff-wrap"><table class="staff-tbl as-tbl as-bytbl">
-            <colgroup><col class="c-name"><col class="c-grade">${slots.map(() => '<col class="c-course">').join('')}<col><col><col></colgroup>
-            <thead><tr><th rowspan="2">이름</th><th rowspan="2">등급 · 분야</th>${slots.map(s => `<th rowspan="2">${courseShort(a.label, s.k)}</th>`).join('')}<th colspan="3">다음 교육 신청</th></tr>
-                <tr class="as-yhead">${years.map(y => `<th>${y}년</th>`).join('')}</tr></thead>
+        <div class="staff-wrap"><table class="staff-tbl as-tbl as-bytbl${rail ? ' as-rail' : ''}">
+            <colgroup><col class="c-name"><col class="c-grade">${courseCols.map(() => `<col class="${rail ? 'c-rail' : 'c-course'}">`).join('')}<col><col><col></colgroup>
+            <thead><tr><th rowspan="2">이름</th><th rowspan="2">등급 · 분야</th>${head1}<th colspan="3">다음 교육 신청</th></tr>
+                <tr class="as-yhead">${head2}${years.map(y => `<th>${y}년</th>`).join('')}</tr></thead>
             <tbody>${members.map(m => `<tr onclick="openAssocModal('${m.id}')" title="눌러서 수정">
                 <td><b>${esc(m.name)}</b><small>${esc([m.department, m.position].filter(Boolean).join(' · '))}</small></td>
                 <td>${esc(m.grade || '-')}<small>${esc(m.field || '')}</small></td>
-                ${slots.map(s => `<td>${cell(m, s.k)}</td>`).join('')}${yearApplyCells(m, { label: a.label })}</tr>`).join('')}</tbody>
+                ${tds(m)}${yearApplyCells(m, { label: a.label })}</tr>`).join('')}</tbody>
         </table></div></div>`;
 }
 function downloadAssocViewExcel(k) {
