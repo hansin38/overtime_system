@@ -372,3 +372,17 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .lvo-stage { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
 .lvo-stage .sent { font-size: 12px; font-weight: bold; color: #2b8a3e; }
 .lvo-stage .arrow { color: #ced4da; font-size: 12px; }
+/* 보낸 문서: 고른 날 표 (읽기 전용) */
+.lvo-table.readonly .rm { width: 10px; }
+.lvo-table.readonly td.dt { cursor: default; }
+.lvo-table.readonly td.dt:hover { color: inherit; text-decoration: none; }
+.lvo-type-ro { display: inline-block; min-width: 70px; padding: 4px 10px; border-radius: 6px; background: #e7f5ff; color: #1864ab; font-size: 12.5px; font-weight: bold; }
+.lvo-type-ro.am, .lvo-type-ro.pm { background: #fff4e6; color: #e67700; }
+.lvo-table.readonly + .lvo-sum { margin-top: 14px; }
+/* 보낸 계획서 아래 제출일 · 제출자 (서명 대신 전자 제출 도장) */
+.lvo-sign { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 18px 4px 4px; font-size: 14px; color: #444; }
+.lvo-sign span { color: #868e96; font-size: 13px; }
+.lvo-sign b { margin-right: 14px; }
+.lvo-sign b.nm { font-size: 16px; letter-spacing: 2px; margin-right: 4px; }
+.lvo-sign .seal { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 78px; padding: 6px 8px; border: 2px solid #e03131; border-radius: 8px; color: #e03131; font-weight: bold; font-size: 14px; line-height: 1.2; transform: rotate(-4deg); }
+.lvo-sign .seal small { font-size: 9.5px; font-weight: normal; color: #e03131; margin-top: 2px; text-align: center; }

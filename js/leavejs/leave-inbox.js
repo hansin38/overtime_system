@@ -325,19 +325,62 @@ function lvoView(n) {
         <div class="lvo-mail">
             <div class="lvo-field"><span>받는 사람</span><b>관리자</b></div>
             <div class="lvo-field"><span>제목</span><b>${title} (Re: ${lviEsc(d.title)})</b></div>
-            <div class="lvo-mail-body">
-                <div class="lvo-chips">${(s.items || []).map(x => `<span class="lvo-chip ${x.type} readonly">${lviMD(x.date)}(${lviWD(x.date)}) ${x.type === 'full' ? '전일' : HALF_LABELS[x.type]}</span>`).join('')}</div>
-                <div class="lvo-sum">합계 <b>${formatDays(lvoDays(s.items))}일</b>${d.plan ? ` / 미사용 ${formatDays(d.days || 0)}일` : ''}</div>
-                <div class="lvo-reqs">
-                    <b>만들어진 연차 신청</b>
-                    ${reqs.length ? reqs.map(r => `<div class="lvo-req"><span>${periodSummary(r.data)} · ${formatDays(r.data.totalDays || 0)}일</span>${lvoStatusChip(leaveDisplayStatus(r.data))}</div>`).join('') : '<div class="lvo-req"><span style="color:#999">신청이 삭제됐어요</span></div>'}
-                    <p class="sub">결재 요청·회수는 <a href="leave-apply.html">🏖️ 연차신청</a> 화면의 [제출내역조회]에서 해 주세요.</p>
-                </div>
+            <div class="lvo-mail-body lvo-sent-body">
+                <div class="lvi-paper"><iframe class="lvi-frame" title="${title}" srcdoc="${lviEsc(lvoSheetDoc(d, s))}"></iframe></div>
+                <div style="text-align: right; margin-top: 12px;"><button class="lvi-btn" onclick="printInboxDoc()">🖨 인쇄</button></div>
             </div>
             <details class="lvo-quote"><summary>받은 문서 보기 · ${lviEsc(d.title)} (${lviMD(d.issueDate)})</summary>${lviPaperHtml(d, true)}</details>
         </div>`);
     document.querySelector('.lvo-quote')?.addEventListener('toggle', lviFitFrames);
+    lviFitFrames();
 }
+
+// 보낸 계획서 = 인쇄물(촉구서 양식)과 같은 A4 문서 · 제출일·제출자 아래 (전자 제출)
+function lvoSheetDoc(d, s) {
+    const items = s.items || [];
+    const t = s.submittedAt && s.submittedAt.toDate ? s.submittedAt.toDate() : new Date();
+    const kdate = ymd => { const x = parseYmd(ymd); return `${x.getFullYear()}년 ${x.getMonth() + 1}월 ${x.getDate()}일`; };
+    const label = x => `${kdate(x.date)} (${lviWD(x.date)}요일)${x.type === 'full' ? '' : ' ' + HALF_LABELS[x.type]}`;
+    const cells = items.map((x, i) => `<td>${i + 1}</td><td>${label(x)}</td><td>${x.type === 'full' ? '1' : '0.5'}일</td>`);
+    if (cells.length % 2) cells.push('<td></td><td></td><td></td>');
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}${cells[i + 1]}</tr>`);
+    const th = '<th style="width: 7%;">번호</th><th>' + (d.plan ? '사용 예정일' : '지정 사용일') + '</th><th style="width: 9%;">일수</th>';
+    const law = d.kind === 'monthly' ? '근로기준법 제61조 제2항' : '근로기준법 제61조 제1항';
+    const emp = lviEmp || {};
+    const logo = new URL(COMPANY_LOGO, location.href).href;
+    const body = `<div class="lv-page">
+        <div class="lv-top"><img src="${logo}" alt="${COMPANY_NAME}" onerror="this.replaceWith(document.createTextNode('${COMPANY_NAME}'))"><span>${law}</span></div>
+        <h1>${d.plan ? '연차 유급휴가 사용 계획서' : '연차 유급휴가 사용 신청서'}</h1>
+        <table class="lv-info">
+            <tr><th>소 속</th><td>${lviEsc(emp.department || '')}</td><th>직 위</th><td>${lviEsc(emp.position || '')}</td></tr>
+            <tr><th>성 명</th><td>${lviEsc(lviUser.name)}</td><th>입사일</th><td>${lviEsc(emp.hireDate || '')}</td></tr>
+        </table>
+        <table class="lv-num">
+            <tr><th>대상 기간</th><th>${d.plan ? '미사용 일수' : '지정 일수'}</th><th>${d.plan ? '계획 일수' : '신청 일수'}</th></tr>
+            <tr><td>${kdate(d.periodFrom)} ~ ${kdate(d.periodTo)}</td><td>${formatDays(d.days || 0)}일</td><td><b>${formatDays(lvoDays(items))}일</b></td></tr>
+        </table>
+        <p class="lv-text">${kdate(d.issueDate)}자 ${lviEsc(d.title)}에 따라 ${d.plan ? '미사용 연차 유급휴가의 사용 시기를 아래와 같이 정하여 제출합니다.' : '회사가 지정한 날에 연차 유급휴가를 아래와 같이 사용하겠습니다.'}</p>
+        <table class="lv-plan"><tr>${th}${th}</tr>${rows.join('')}</table>
+        <div class="lv-issuer">
+            <div>${t.getFullYear()}년 ${t.getMonth() + 1}월 ${t.getDate()}일</div>
+            <div class="lv-co">제출자　${lviEsc(lviUser.name)}　<span style="color:#e03131; font-weight:bold; font-size:13px;">(전자 제출)</span></div>
+        </div>
+    </div>`;
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>${LVP_PRINT_CSS} html,body{background:#fff} .lv-page{min-height:auto;margin:0 auto}</style></head><body>${body}</body></html>`;
+}
+// 제출일 · 제출자 (서명) - 종이 계획서 아래 칸처럼 · 로그인한 본인이 보낸 기록이라 '전자 제출'로 표시
+function lvoSignLine(s) {
+    const t = s.submittedAt && s.submittedAt.toDate ? s.submittedAt.toDate() : null;
+    const when = t ? `${t.getFullYear()}년 ${t.getMonth() + 1}월 ${t.getDate()}일` : '';
+    const stamp = t ? `${t.getFullYear()}.${pad2(t.getMonth() + 1)}.${pad2(t.getDate())} ${pad2(t.getHours())}:${pad2(t.getMinutes())}` : '';
+    return `<div class="lvo-sign">
+        <span>제출일</span><b>${when}</b>
+        <span>제출자</span><b class="nm">${lviEsc(lviUser.name)}</b>
+        <span class="esign" title="로그인한 본인이 사이트에서 보낸 기록 · ${stamp}">(전자 제출)</span>
+    </div>`;
+}
+
 function lvoStatusChip(st) {
     if (st === '작성') return '<span class="lvi-chip gray">회수함</span>';
     const cls = st === '승인' ? 'done' : (st === '반려' || st === '승인취소') ? 'bad' : 'todo';
@@ -458,18 +501,18 @@ function lvoGoMonth(ymd) { lvoMonth = ymd.slice(0, 7); lvoRenderCal(); }
 function lvoItems() { return Object.keys(lvoSel).sort().map(date => ({ date, type: lvoSel[date] })); }
 
 // 고른 날 표 (인쇄물 계획서처럼 한 줄에 두 날씩: 번호 · 사용 예정일 · 구분 · 일수)
-function lvoPickTable(items) {
+function lvoPickTable(items, readonly) {
     // 칸 수는 미사용 일수만큼 고정 (4일이면 2줄, 10일이면 5줄) · 빈 칸은 '달력에서 고르세요'
-    const slots = Math.max(Math.ceil(lvoNeed()), items.length, 1);
+    const slots = readonly ? items.length : Math.max(Math.ceil(lvoNeed()), items.length, 1);
     const cell = (x, i) => x ? `<td class="no">${i + 1}</td>
-        <td class="dt" onclick="lvoGoMonth('${x.date}')" title="달력에서 보기">${x.date.slice(0, 4)}년 ${Number(x.date.slice(5, 7))}월 ${Number(x.date.slice(8, 10))}일 (${lviWD(x.date)})</td>
-        <td class="tp"><button type="button" class="lvo-type ${x.type}" onclick="lvoCycle('${x.date}')" title="누를 때마다 전일 → 오전반차 → 오후반차">${x.type === 'full' ? '전일' : HALF_LABELS[x.type]} <small>⇄</small></button></td>
+        <td class="dt" ${readonly ? '' : `onclick="lvoGoMonth('${x.date}')" title="달력에서 보기"`}>${x.date.slice(0, 4)}년 ${Number(x.date.slice(5, 7))}월 ${Number(x.date.slice(8, 10))}일 (${lviWD(x.date)})</td>
+        <td class="tp">${readonly ? `<span class="lvo-type-ro ${x.type}">${x.type === 'full' ? '전일' : HALF_LABELS[x.type]}</span>` : `<button type="button" class="lvo-type ${x.type}" onclick="lvoCycle('${x.date}')" title="누를 때마다 전일 → 오전반차 → 오후반차">${x.type === 'full' ? '전일' : HALF_LABELS[x.type]} <small>⇄</small></button>`}</td>
         <td class="dy">${x.type === 'full' ? '1' : '0.5'}일</td>
-        <td class="rm"><i onclick="lvoRemove('${x.date}')" title="빼기">✕</i></td>` : (i < slots ? `<td class="no">${i + 1}</td><td class="empty" colspan="3">달력에서 날짜를 고르세요</td><td class="rm"></td>` : '<td class="no"></td><td colspan="3"></td><td class="rm"></td>');
+        <td class="rm">${readonly ? '' : `<i onclick="lvoRemove('${x.date}')" title="빼기">✕</i>`}</td>` : (i < slots ? `<td class="no">${i + 1}</td><td class="empty" colspan="3">달력에서 날짜를 고르세요</td><td class="rm"></td>` : '<td class="no"></td><td colspan="3"></td><td class="rm"></td>');
     const rows = [];
     for (let i = 0; i < slots; i += 2) rows.push(`<tr>${cell(items[i], i).replace('class="rm"', 'class="rm mid"')}${cell(items[i + 1], i + 1)}</tr>`);
     const th = '<th class="no">번호</th><th>사용 예정일</th><th class="tp">구분</th><th class="dy">일수</th><th class="rm"></th>';
-    return `<table class="lvo-table"><thead><tr>${th}${th}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    return `<table class="lvo-table${readonly ? ' readonly' : ''}"><thead><tr>${th}${th}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
 function lvoRenderPicked() {
