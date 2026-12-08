@@ -482,3 +482,24 @@ body.with-side-nav { padding-left: 200px; box-sizing: border-box; }
     .side-nav-home { margin: 0; } .side-nav-label { display: none; } .side-nav-sep { width: 1px; height: 22px; margin: 0 6px; }
 }
 @media print { .side-nav { display: none !important; } body.with-side-nav { padding-left: 0 !important; } }
+
+/* 📐 연장근무 표: 화면이 좁아져도 날짜·시작·종료 칸이 옆 칸을 덮지 않게 (내용 폭만큼 자동 · 남는 폭은 사유 칸)
+   창이 900px보다 좁으면 왼쪽 메뉴가 위로 올라가 폭이 다시 넓어짐 */
+#ot-table { table-layout: auto; }
+#ot-table th:nth-child(n), #ot-tbody td:nth-child(n) { width: auto; }
+#ot-tbody td:nth-child(2), #ot-tbody td:nth-child(4), #ot-tbody td:nth-child(5), #ot-tbody td:nth-child(7) { white-space: nowrap; }
+#ot-table th:nth-child(1) { width: 40px; }
+#ot-table th:nth-child(3) { width: 80px; }
+#ot-table th:nth-child(6) { width: 40%; }
+#ot-tbody td:nth-child(6) input { min-width: 140px; }
+#ot-table th { white-space: nowrap; } #ot-tbody td:nth-child(3) { white-space: nowrap; }
+
+/* 🔍 관리자 화면: 창이 좁아지면 표가 꺾이거나 잘리지 않게 오른쪽 내용 전체를 조금씩 작게 (제목·표 한 줄 유지) */
+.admin-main table th { white-space: nowrap; }
+#leave-admin-tbody td:nth-child(1), #leave-admin-tbody td:nth-child(4) { white-space: nowrap; }
+@media (max-width: 1450px) { .admin-main { zoom: .9; } }
+@media (max-width: 1300px) { .admin-main { zoom: .8; } }
+@media (max-width: 1150px) { .admin-main { zoom: .72; } }
+@media (max-width: 1000px) { .admin-main { zoom: .64; } }
+@media (max-width: 900px)  { .admin-main { zoom: .72; } }   /* 900px 아래는 왼쪽 메뉴가 위로 올라가 폭이 넓어짐 */
+@media (max-width: 700px)  { .admin-main { zoom: .55; } }
