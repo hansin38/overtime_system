@@ -1054,3 +1054,10 @@ table.pay-wage-tbl tr.tot td { font-weight: bold; border-top: 2px solid #e8c9ce;
 .lvp-head-btns { display: flex; gap: 6px; }
 .lvp-online { font-size: 12.5px; color: #1c62c4; background: #f1f8ff; border-radius: 6px; padding: 7px 10px; margin: -2px 0 10px; }
 .lvp-online .wait { color: #999; }
+/* 관리자 연차 상세보기 · 휴가 종류 바꾸기 */
+.lv-type-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding: 12px 14px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; font-size: 13px; text-align: left; }
+.lv-type-edit select, .lv-type-edit input { width: auto; height: 32px; margin: 0; padding: 0 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
+.lv-type-edit input { width: 170px; }
+.lv-type-edit button { width: auto; height: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 6px; background: #333; color: #fff; font-weight: bold; cursor: pointer; }
+.lv-type-edit small { color: #868e96; margin-left: 4px; }
+.leave-nd { color: #7048e8; }

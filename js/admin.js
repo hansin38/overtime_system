@@ -799,7 +799,39 @@ function viewLeaveDetail(docId) {
     if (d.rejectReason) extra.push(`<div><b>반려 사유:</b> ${d.rejectReason}</div>`);
     if (d.cancelReason) extra.push(`<div><b>승인취소 사유:</b> ${d.cancelReason} (${d.canceledAt ? d.canceledAt.toDate().toLocaleString() : ''})</div>`);
     document.getElementById('leave-detail-extra').innerHTML = extra.join('');
+    renderLeaveTypeEdit(docId, d);
     document.getElementById('leave-detail-modal').style.display = 'block';
+}
+
+// ✏️ 휴가 종류 바꾸기: 년차·월차는 연차에서 차감, 여름휴가·경조사·기타(민방위·예비군 등)는 차감 안 함 (표시는 함)
+function renderLeaveTypeEdit(docId, d) {
+    const box = document.getElementById('leave-detail-type');
+    if (!box) return;
+    const cur = d.leaveType || 'annual';
+    box.innerHTML = `
+        <b>✏️ 휴가 종류 바꾸기</b>
+        <select id="lv-type-sel" onchange="document.getElementById('lv-type-etc').style.display = this.value === 'etc' ? '' : 'none'">
+            ${Object.entries(LEAVE_TYPES).map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t.label}${t.deduct ? ' (연차 차감)' : ' (차감 안 함)'}</option>`).join('')}
+        </select>
+        <input id="lv-type-etc" placeholder="예) 민방위, 예비군, 공가" value="${(d.leaveTypeEtc || '').replace(/"/g, '&quot;')}" style="${cur === 'etc' ? '' : 'display: none;'}">
+        <button type="button" onclick="saveLeaveType('${docId}')">변경</button>
+        <small>지금: <b>${leaveTypeLabel(d)}</b> · ${isDeductible(d) ? '연차에서 차감' : '연차 차감 안 함'}</small>`;
+}
+function saveLeaveType(docId) {
+    const req = leaveAdminRequests.find(r => r.id === docId);
+    if (!req) return;
+    const type = document.getElementById('lv-type-sel').value;
+    const etc = type === 'etc' ? document.getElementById('lv-type-etc').value.trim() : '';
+    if (type === 'etc' && !etc) { alert('기타 내용을 적어 주세요. (예: 민방위)'); return; }
+    const label = type === 'etc' ? `기타(${etc})` : LEAVE_TYPES[type].label;
+    if (!confirm(`${req.data.employeeName} · ${periodSummary(req.data)}\n휴가 종류를 '${label}'(으)로 바꿀까요?\n${LEAVE_TYPES[type].deduct ? '연차에서 차감됩니다.' : '연차에서 차감되지 않고, 월별 현황에는 표시만 됩니다.'}`)) return;
+    const upd = { leaveType: type, leaveTypeEtc: etc, deductible: LEAVE_TYPES[type].deduct,
+        typeChange: { from: leaveTypeLabel(req.data), to: label, at: firebase.firestore.FieldValue.serverTimestamp() } };
+    db.collection('leave_requests').doc(docId).update(upd).then(() => {
+        Object.assign(req.data, upd, { typeChange: { ...upd.typeChange, at: null } });
+        applyLeaveFilters();
+        viewLeaveDetail(docId);
+    }).catch(err => alert('바꾸지 못했어요: ' + err.message));
 }
 
 function closeLeaveDetail() {

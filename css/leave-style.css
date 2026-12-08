@@ -505,3 +505,5 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .lcal-seg button { width: auto; margin: 0; padding: 7px 14px; border: 0; border-right: 1px solid #e9ecef; border-radius: 0; background: #fff; color: #868e96; font-size: 13px; font-weight: bold; cursor: pointer; }
 .lcal-seg button:last-child { border-right: 0; }
 .lcal-seg button.on { background: #1e9e5a; color: #fff; }
+/* 월별 현황: 연차 차감 안 되는 휴가 (여름휴가·경조사·기타) */
+.leave-nd { color: #7048e8; }

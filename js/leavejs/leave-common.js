@@ -160,8 +160,9 @@ function calcAnnualLeaveEntitlement(hireDateStr, fiscalYear, requests) {
 function computeMonthlyUsage(year, requests) {
     const items = [];
     requests.forEach(({ id, data }) => {
-        if (data.fiscalYear !== year || !ACTIVE_STATUSES.includes(data.status) || !isDeductible(data)) return;
-        (data.detailLogs || []).forEach(log => items.push({ ...log, reqId: id, pending: leaveDisplayStatus(data) !== "승인" }));   // 최종 승인 전(결재중 포함)은 대기 표시
+        if (data.fiscalYear !== year || !ACTIVE_STATUSES.includes(data.status)) return;
+        const nd = !isDeductible(data);   // 여름휴가·경조사·기타(민방위 등): 표시만, 연차 일수엔 안 셈
+        (data.detailLogs || []).forEach(log => items.push({ ...log, reqId: id, pending: leaveDisplayStatus(data) !== "승인", nd, label: nd ? (data.leaveType === 'etc' && data.leaveTypeEtc ? data.leaveTypeEtc : leaveTypeLabel(data)) : '' }));   // 최종 승인 전(결재중 포함)은 대기 표시
     });
     items.sort((a, b) => a.date.localeCompare(b.date));
 
@@ -169,7 +170,7 @@ function computeMonthlyUsage(year, requests) {
     const months = Array.from({ length: 12 }, () => []);
     let cumulative = 0;
     items.forEach(item => {
-        cumulative += item.days;
+        if (!item.nd) cumulative += item.days;
         const m = Number(item.date.slice(5, 7)) - 1;
         const day = Number(item.date.slice(8, 10));
         const last = months[m][months[m].length - 1];
@@ -178,7 +179,7 @@ function computeMonthlyUsage(year, requests) {
             last.days += item.days;
             last.cumulative = cumulative;
         } else {
-            months[m].push({ reqId: item.reqId, firstDay: day, lastDay: day, half: item.type !== 'full', days: item.days, cumulative, pending: item.pending });
+            months[m].push({ reqId: item.reqId, firstDay: day, lastDay: day, half: item.type !== 'full', days: item.days, cumulative, pending: item.pending, nd: item.nd, label: item.label });
         }
     });
     return months;
@@ -190,8 +191,8 @@ function renderMonthlyTableHtml(year, requests, tableClass, showDays = false) {
     const head = months.map((_, i) => `<th>${i + 1}월</th>`).join('');
     const cells = months.map(entries => `<td>${entries.map(e => {
         const dayText = e.firstDay === e.lastDay ? `${e.firstDay}일${e.half ? '(반)' : ''}` : `${e.firstDay}~${e.lastDay}일`;
-        const countText = showDays ? `${formatDays(e.days)}일` : formatDays(e.cumulative);
-        return `<div class="${e.pending ? 'leave-pending' : ''}">${dayText}<br>(${countText})</div>`;
+        const countText = e.nd ? e.label : showDays ? `${formatDays(e.days)}일` : formatDays(e.cumulative);
+        return `<div class="${[e.pending ? 'leave-pending' : '', e.nd ? 'leave-nd' : ''].join(' ').trim()}" ${e.nd ? 'title="연차에서 차감되지 않는 휴가"' : ''}>${dayText}<br>(${countText})</div>`;
     }).join('')}</td>`).join('');
     return `<table class="${tableClass}"><thead><tr>${head}</tr></thead><tbody><tr>${cells}</tr></tbody></table>`;
 }
