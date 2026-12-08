@@ -401,3 +401,68 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .lvo-stages button.st-gray.on { background: #868e96; }
 .lvo-sort { width: auto; margin: 0; height: 32px; padding: 0 10px; border: 1px solid #dee2e6; border-radius: 8px; font-size: 13px; background: #fff; cursor: pointer; }
 .lvo-stage-row .lvo-sort { width: 190px; max-width: 190px; flex: none; }
+/* 📬 수신함 목록: 메일함처럼 (안 읽음 = 굵게 + 파란 점 / 읽음 = 보통 글씨) */
+.lvi-folders { display: flex; gap: 4px; border-bottom: 2px solid #dee2e6; margin-bottom: 0; }
+.lvi-folders button { width: auto; margin: 0 0 -2px; padding: 10px 18px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: #868e96; font-size: 14.5px; font-weight: bold; cursor: pointer; }
+.lvi-folders button:hover { color: #333; opacity: 1; }
+.lvi-folders button.on { color: #111; border-bottom-color: #1c7ed6; }
+.lvi-folders small { font-weight: normal; margin-left: 3px; color: #adb5bd; }
+.lvi-folders small.hot { color: #1c7ed6; font-weight: bold; }
+.lvi-mails { border-bottom: 1px solid #e9ecef; }
+.lvi-mail { display: grid; grid-template-columns: 10px 26px 80px 1fr auto 56px; align-items: center; gap: 12px; padding: 15px 14px; border-top: 1px solid #f1f3f5; cursor: pointer; text-align: left; background: #fff; }
+.lvi-mail:first-child { border-top: 0; }
+.lvi-mail:hover { background: #f8f9fa; }
+.lvi-mail .dot { width: 8px; height: 8px; border-radius: 50%; }
+.lvi-mail .ic { font-size: 18px; text-align: center; }
+.lvi-mail .from { font-size: 14px; }
+.lvi-mail .subj { font-size: 14.5px; min-width: 0; }
+.lvi-mail .subj small { margin-left: 10px; font-size: 12.5px; color: #adb5bd; font-weight: normal; }
+.lvi-mail .date { font-size: 13px; text-align: right; }
+.lvi-mail.unread .dot { background: #1c7ed6; }
+.lvi-mail.unread .from, .lvi-mail.unread .subj, .lvi-mail.unread .date { font-weight: bold; color: #111; }
+.lvi-mail.read { background: #fcfcfd; }
+.lvi-mail.read .from, .lvi-mail.read .subj, .lvi-mail.read .date { font-weight: normal; color: #868e96; }
+.lvi-mail .lvi-chip { justify-self: end; }
+@media (max-width: 760px) { .lvi-mail { grid-template-columns: 10px 1fr auto; } .lvi-mail .ic, .lvi-mail .from, .lvi-mail .date { display: none; } }
+/* 수신함 목록: 네이버 메일처럼 단정하게 (봉투 · 보낸 사람 · [분류] 제목 · 날짜) */
+.lvi-mails { border-top: 1px solid #e9ecef; }
+.lvi-mail { grid-template-columns: 26px 140px 1fr 110px; gap: 14px; padding: 12px 14px; border-top: 1px solid #f1f3f5; background: #fff; }
+.lvi-mail.read { background: #fff; }
+.lvi-mail:hover { background: #f5f7fa; }
+.lvi-mail .env { display: flex; align-items: center; justify-content: center; color: #495057; }
+.lvi-mail.read .env { color: #c4c9cf; }
+.lvi-mail .from, .lvi-mail .subj { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvi-mail .subj em { font-style: normal; color: #868e96; font-weight: normal; margin-right: 2px; }
+.lvi-mail .subj small { margin-left: 8px; font-size: 12.5px; color: #adb5bd; font-weight: normal; }
+.lvi-mail .subj small.todo { color: #e8590c; }
+.lvi-mail .date { font-size: 13px; color: #495057; text-align: right; }
+.lvi-mail.unread .from, .lvi-mail.unread .subj, .lvi-mail.unread .date { font-weight: bold; color: #111; }
+.lvi-mail.read .from, .lvi-mail.read .subj, .lvi-mail.read .date { font-weight: normal; color: #6c737a; }
+.lvi-mail .dot, .lvi-mail .ic, .lvi-mail .lvi-chip { display: none; }
+@media (max-width: 760px) { .lvi-mail { grid-template-columns: 24px 1fr 70px; } .lvi-mail .from { display: none; } }
+/* ✉️ 메일 읽기 화면 (수신함·발신함 공용 · 네이버 메일 모양) */
+.lvm-bar { display: flex; align-items: center; gap: 6px; padding: 0 0 12px; border-bottom: 1px solid #e9ecef; }
+.lvm-btn { width: auto; margin: 0; padding: 6px 12px; border: 1px solid #dee2e6; border-radius: 6px; background: #fff; color: #333; font-size: 13px; cursor: pointer; }
+.lvm-btn:hover { background: #f1f3f5; opacity: 1; }
+.lvm-note { background: #fff9db; color: #5c4b00; font-size: 12.5px; padding: 8px 14px; border-bottom: 1px solid #f3e7a6; text-align: left; }
+.lvm-head { text-align: left; padding: 20px 4px 16px; border-bottom: 1px solid #e9ecef; margin-bottom: 18px; }
+.lvm-head h3 { margin: 0 0 8px; font-size: 19px; color: #111; }
+.lvm-head h3 em { font-style: normal; font-weight: normal; color: #868e96; font-size: 15px; margin-right: 4px; }
+.lvm-head h3 .re { font-weight: normal; font-size: 14px; color: #868e96; margin-left: 6px; }
+.lvm-date { color: #868e96; font-size: 13px; margin-bottom: 12px; }
+.lvm-row { display: flex; gap: 18px; font-size: 13.5px; padding: 3px 0; }
+.lvm-row b { width: 64px; flex: none; color: #222; }
+.lvm-row span { color: #333; }
+.lvm-row small { color: #999; margin-left: 4px; }
+.lvm-body .lvi-paper, .lvm-plain .lvi-paper { background: none; padding: 0; }
+.lvm-body .lvi-paper iframe, .lvm-plain .lvi-paper iframe { box-shadow: none; border: 1px solid #e9ecef; }
+.lvm-plain { border: 0; box-shadow: none; }
+.lvm-plain .lvo-mail-body { padding: 0 0 10px; }
+.lvm-plain .lvo-quote { padding: 14px 4px; }
+/* 발신함 목록 줄 (보낸 서류 = 보통 글씨 · 상태는 색 글씨) */
+.lvi-mail.sent .from, .lvi-mail.sent .subj, .lvi-mail.sent .date { font-weight: normal; color: #222; }
+.lvi-mail.sent .env { color: #868e96; }
+.lvi-mail .subj small.st-wait { color: #e8590c; } .lvi-mail .subj small.st-done { color: #2b8a3e; }
+.lvi-mail .subj small.st-bad { color: #e03131; } .lvi-mail .subj small.st-gray { color: #adb5bd; }
+.lvo-section + .lvi-mails { margin-bottom: 26px; }
+.lvm-head h3 { text-align: left !important; }

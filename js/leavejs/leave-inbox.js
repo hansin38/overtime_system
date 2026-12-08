@@ -116,21 +116,29 @@ function lviState(d) {
     return lviIsNotice(d) ? { cls: 'todo', text: '계획서 작성 필요' } : { cls: 'done', text: '확인함' };
 }
 
+// 메일함처럼: 안 읽은 문서는 굵게 + 파란 점, 읽은 문서는 보통 글씨 · 위쪽 [전체] [안 읽은 문서] [읽은 문서]
+let lviFolder = sessionStorage.getItem('lviFolder') || 'all';
+function setLviFolder(f) { lviFolder = f; sessionStorage.setItem('lviFolder', f); lviList(); }
 function lviList() {
     lviOpen = null;
     if (!lviNotices.length) return lviBody(`<div class="lvi-empty">📭 받은 문서가 없어요.</div>`);
-    lviBody(lviNotices.map(({ id, data: d }) => {
-        const st = lviState(d);
-        return `<div class="lvi-item ${st.cls === 'new' ? 'unread' : ''}" onclick="lviGo({ view: '${id}' })">
-            <div class="lvi-icon">${lviIsNotice(d) ? '📢' : '📅'}</div>
-            <div class="lvi-main">
-                <b>${lviEsc(d.title)}</b>
-                <small>보낸 사람 관리자 · ${d.year}년 · ${lviIsNotice(d) ? `미사용 ${formatDays(d.days || 0)}일 · 계획서 기한 ${lviMD(d.planDue)}` : `지정 ${formatDays(d.days || 0)}일`}</small>
-            </div>
-            <div class="lvi-date">${lviMD(d.issueDate)}</div>
-            <span class="lvi-chip ${st.cls}">${st.text}</span>
+    const unread = lviNotices.filter(n => !n.data.readAt), read = lviNotices.filter(n => n.data.readAt);
+    const list = lviFolder === 'unread' ? unread : lviFolder === 'read' ? read : lviNotices;
+    const tabs = `<div class="lvi-folders">${[['all', '전체', lviNotices.length], ['unread', '안 읽은 문서', unread.length], ['read', '읽은 문서', read.length]]
+        .map(([k, l, c]) => `<button type="button" class="${lviFolder === k ? 'on' : ''}" onclick="setLviFolder('${k}')">${l} <small class="${k === 'unread' && c ? 'hot' : ''}">${c}</small></button>`).join('')}</div>`;
+    const ENV_CLOSED = '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+    const ENV_OPEN = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 10l9-6 9 6v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 10.5l8.5 6 8.5-6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+    const fmt = d => { const t = d.sentAt && d.sentAt.toDate ? d.sentAt.toDate() : null; return t ? `${t.getMonth() + 1}. ${t.getDate()}. ${pad2(t.getHours())}:${pad2(t.getMinutes())}` : `${Number(d.issueDate.slice(5, 7))}. ${Number(d.issueDate.slice(8, 10))}.`; };
+    lviBody(tabs + (list.length ? `<div class="lvi-mails">${list.map(({ id, data: d }) => {
+        const st = lviState(d), isUnread = !d.readAt;
+        const todo = !isUnread && (st.cls === 'todo' || st.cls === 'bad');
+        return `<div class="lvi-mail ${isUnread ? 'unread' : 'read'}" onclick="lviGo({ view: '${id}' })">
+            <span class="env">${isUnread ? ENV_CLOSED : ENV_OPEN}</span>
+            <span class="from">관리자</span>
+            <span class="subj"><em>[연차 사용촉진]</em> ${lviEsc(d.title)}${isUnread ? '' : `<small class="${todo ? 'todo' : ''}">· ${st.text}</small>`}</span>
+            <span class="date">${fmt(d)}</span>
         </div>`;
-    }).join(''));
+    }).join('')}</div>` : `<div class="lvi-empty small">${lviFolder === 'unread' ? '안 읽은 문서가 없어요.' : '읽은 문서가 없어요.'}</div>`));
 }
 
 function lviView(n) {
@@ -165,13 +173,29 @@ function lviView(n) {
                 <button class="lvi-btn primary" onclick="applyDesignatedDates()">📝 지정일로 연차 신청하기</button>
             </div>`;
     }
+    // 네이버 메일 읽기 화면처럼: 위 도구 줄 → (노란 안내 줄) → 제목 · 날짜 → 보낸사람/받는사람 → 본문
+    const full = t => { const x = t && t.toDate ? t.toDate() : null; return x ? `${x.getFullYear()}. ${x.getMonth() + 1}. ${x.getDate()}. (${WEEKDAY_NAMES[x.getDay()]}) ${pad2(x.getHours())}:${pad2(x.getMinutes())}` : ''; };
+    const sent = d.sentAt && d.sentAt.toDate ? full(d.sentAt) : `${d.issueDate.replace(/-/g, '. ')}.`;
+    const note = d.plan ? `${full(d.plan.submittedAt)}에 이 문서에 사용 계획서를 보냈습니다.`
+        : d.applied ? `${full(d.applied.submittedAt)}에 이 문서의 지정일로 연차 신청을 했습니다.`
+        : d.confirmedAt ? `${full(d.confirmedAt)}에 이 문서를 확인했습니다.` : '';
     lviBody(`
-        <div class="lvi-detail-head">
-            <button class="lvi-btn" onclick="lviGo({})">← 목록</button>
-            <div><b>${lviEsc(d.title)}</b><small>보낸 사람 관리자 · ${lviMD(d.issueDate)} 받음${d.readAt ? ` · 👀 ${lviMD(lviTs(d.readAt)) || '방금'} 열람` : ''}${d.confirmedAt ? ` · ✅ ${lviMD(lviTs(d.confirmedAt))} 확인` : ''}</small></div>
-            <button class="lvi-btn" onclick="printInboxDoc()">🖨 인쇄</button>
+        <div class="lvm-bar">
+            <button class="lvm-btn" onclick="lviGo({})">← 목록</button>
+            ${!d.confirmedAt ? '<button class="lvm-btn" onclick="confirmInboxDoc()">✅ 확인</button>' : ''}
+            ${lviIsNotice(d) && d.confirmedAt && !d.plan ? `<button class="lvm-btn" onclick="lviGo({ box: 'out', compose: '${id}' })">✉️ 계획서 쓰기</button>` : ''}
+            <span style="flex: 1;"></span>
+            <button class="lvm-btn" onclick="printInboxDoc()">🖨 인쇄</button>
         </div>
-        ${lviPaperHtml(d)}
+        ${note ? `<div class="lvm-note">${note}</div>` : ''}
+        <div class="lvm-head">
+            <h3><em>[연차 사용촉진]</em> ${lviEsc(d.title)}</h3>
+            <div class="lvm-date">${sent}</div>
+            <div class="lvm-row"><b>보낸사람</b><span>관리자 <small>(주)한신콘설탄트 인사담당</small></span></div>
+            <div class="lvm-row"><b>받는사람</b><span>${lviEsc(lviUser.name)}${lviEmp && lviEmp.department ? ` <small>${lviEsc(lviEmp.department)}${lviEmp.position ? ' · ' + lviEsc(lviEmp.position) : ''}</small>` : ''}</span></div>
+            ${lviIsNotice(d) ? `<div class="lvm-row"><b>회신기한</b><span>${d.planDue ? d.planDue.replace(/-/g, '. ') + '.' : ''} 까지 사용 계획서 보내기</span></div>` : ''}
+        </div>
+        <div class="lvm-body">${lviPaperHtml(d)}</div>
         ${action}`);
     lviFitFrames();
 }
@@ -276,38 +300,49 @@ function lvoList() {
     const cnt = t => all.filter(x => t === 'all' || x.type === t).length;
     const scnt = k => byType.filter(x => k === 'all' || x.stage === k).length;
     let html = '';
+    const ENV_EDIT = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20h4l10-10-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8"/></svg>';
     if (drafts.length) {
-        html += `<div class="lvo-section">✏️ 작성할 계획서</div>` + drafts.map(({ id, data: d }) => `
-            <div class="lvi-item" onclick="lviGo({ box: 'out', compose: '${id}' })">
-                <div class="lvi-icon">✉️</div>
-                <div class="lvi-main"><b>연차 사용 계획서</b><small>받는 사람 관리자 · Re: ${lviEsc(d.title)} (${lviMD(d.issueDate)})${localStorage.getItem('lvo_draft_' + id) ? ' · 작성 중' : ''}</small></div>
-                <div class="lvi-date">기한 ${lviMD(d.planDue)}</div>
-                <span class="lvi-chip todo">작성하기</span>
-            </div>`).join('');
+        html += `<div class="lvo-section">✏️ 작성할 계획서</div><div class="lvi-mails">` + drafts.map(({ id, data: d }) => `
+            <div class="lvi-mail unread" onclick="lviGo({ box: 'out', compose: '${id}' })">
+                <span class="env">${ENV_EDIT}</span>
+                <span class="from">관리자</span>
+                <span class="subj"><em>[연차 사용촉진]</em> 연차 사용 계획서 <small class="todo">· Re: ${lviEsc(d.title)}${localStorage.getItem('lvo_draft_' + id) ? ' · 작성 중' : ' · 작성하기'}</small></span>
+                <span class="date">기한 ${lviMD(d.planDue)}</span>
+            </div>`).join('') + '</div>';
     }
     html += `<div class="lvo-section lvo-filter-row"><span>📤 제출한 서류</span><div class="lvo-filters">${[['all', '전체'], ['ot', '📝 연장근무'], ['leave', '🏖️ 연차'], ['promo', '📢 사용촉진']]
         .map(([k, l]) => `<button type="button" class="${lvoFilter === k ? 'on' : ''}" onclick="setLvoFilter('${k}')">${l} <small>${cnt(k)}</small></button>`).join('')}</div></div>`;
     html += `<div class="lvo-stage-row"><div class="lvo-stages"><span>결재 상태</span>${LVO_STAGES.map(([k, l]) => `<button type="button" class="st-${k} ${lvoStage === k ? 'on' : ''}" onclick="setLvoStage('${k}')">${l} <small>${scnt(k)}</small></button>`).join('')}</div>
         <select class="lvo-sort" onchange="setLvoSort(this.value)">${[['new', '최신순'], ['old', '오래된 순'], ['stage', '상태순 (결재 대기 먼저)']].map(([k, l]) => `<option value="${k}" ${lvoSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
-    html += rows.length ? rows.map(x => `
-        <div class="lvi-item" onclick="lviGo(${x.go})">
-            <div class="lvi-icon">${x.icon}</div>
-            <div class="lvi-main"><b>${lviEsc(x.title)}</b><small>${x.sub}</small></div>
-            <div class="lvi-date">${lvoAt(x.at)}</div>
-            ${x.chip}
-        </div>`).join('') : `<div class="lvi-empty small">${lvoStage === 'all' ? '제출한 서류가 없어요.' : '이 상태의 서류가 없어요.'}</div>`;
+    const ENV_SENT = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 11l18-8-8 18-2-8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+    const LABEL = { ot: '연장근무', leave: '연차신청', promo: '연차 사용촉진' };
+    const atText = ms => { if (!ms) return ''; const t = new Date(ms); return `${t.getMonth() + 1}. ${t.getDate()}. ${pad2(t.getHours())}:${pad2(t.getMinutes())}`; };
+    html += rows.length ? `<div class="lvi-mails">${rows.map(x => `
+        <div class="lvi-mail sent" onclick="lviGo(${x.go})">
+            <span class="env">${ENV_SENT}</span>
+            <span class="from">관리자</span>
+            <span class="subj"><em>[${LABEL[x.type]}]</em> ${lviEsc(x.title)} <small class="st-${x.stage}">· ${x.chip.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}</small></span>
+            <span class="date">${atText(x.at)}</span>
+        </div>`).join('')}</div>` : `<div class="lvi-empty small">${lvoStage === 'all' ? '제출한 서류가 없어요.' : '이 상태의 서류가 없어요.'}</div>`;
     lviBody(html);
 }
+
+// 메일 읽기 화면 머리 (수신함·발신함 공용): 도구 줄 → 노란 안내 줄 → [분류] 제목 · 날짜 → 보낸사람/받는사람
+const lvmFull = t => { const x = t && t.toDate ? t.toDate() : (t instanceof Date ? t : null); return x ? `${x.getFullYear()}. ${x.getMonth() + 1}. ${x.getDate()}. (${WEEKDAY_NAMES[x.getDay()]}) ${pad2(x.getHours())}:${pad2(x.getMinutes())}` : ''; };
+function lvmHead({ back, label, title, date, rows, right, note, buttons }) {
+    return `<div class="lvm-bar"><button class="lvm-btn" onclick="${back}">← 목록</button>${buttons || ''}<span style="flex: 1;"></span>${right || ''}</div>
+        ${note ? `<div class="lvm-note">${note}</div>` : ''}
+        <div class="lvm-head"><h3><em>[${label}]</em> ${title}</h3><div class="lvm-date">${date}</div>
+            ${rows.map(([k, v]) => `<div class="lvm-row"><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
+}
+const lvmMe = () => `${lviEsc(lviUser.name)}${lviEmp && lviEmp.department ? ` <small>${lviEsc(lviEmp.department)}${lviEmp.position ? ' · ' + lviEsc(lviEmp.position) : ''}</small>` : ''}`;
 
 // 📝 연장근무일지 보기 (연장근무 화면 상세와 같은 양식)
 function lvoOtView({ id, data: d }) {
     lviOpen = null;
     lviBody(`
-        <div class="lvi-detail-head">
-            <button class="lvi-btn" onclick="lviGo({ box: 'out' })">← 발신함</button>
-            <div><b>${lviEsc(d.title || '연장근무일지')}</b><small>연장근무일지 · ${lvoAt(d.submittedAt?.toDate ? d.submittedAt.toDate().getTime() : 0)} 제출</small></div>
-            ${lvoOtChip(d.status)}
-        </div>
+        ${lvmHead({ back: "lviGo({ box: 'out' })", label: '연장근무', title: lviEsc(d.title || '연장근무일지'), date: lvmFull(d.submittedAt), right: lvoOtChip(d.status),
+            rows: [['보낸사람', lvmMe()], ['받는사람', '관리자'], ['내용', `연장근무일지 · ${Number(d.totalHours || 0).toFixed(1)}시간 · ${(d.detailLogs || []).length}건`]] })}
         <div class="lvo-doc">${renderOvertimeSheetHtml(d)}</div>
         <div class="lvo-go"><a href="../employee.html">📝 연장근무 화면에서 회수·재작성하기 →</a></div>`);
 }
@@ -318,11 +353,8 @@ function lvoLeaveView({ id, data: d }) {
     const why = [d.rejectReason ? `반려 사유: ${lviEsc(d.rejectReason)}` : '', d.cancelReason ? `승인취소 사유: ${lviEsc(d.cancelReason)}` : ''].filter(Boolean).join('<br>');
     const reason = why ? `<div class="lvo-why">${why}</div>` : '';
     lviBody(`
-        <div class="lvi-detail-head">
-            <button class="lvi-btn" onclick="lviGo({ box: 'out' })">← 발신함</button>
-            <div><b>${leaveTypeLabel(d)} ${periodSummary(d)}</b><small>연차신청 · ${formatDays(d.totalDays || 0)}일 · ${lvoAt(d.submittedAt?.toDate ? d.submittedAt.toDate().getTime() : 0)} 제출${d.promotionNotice ? ' · 📢 사용 계획으로 신청' : ''}</small></div>
-            ${lvoStatusChip(leaveDisplayStatus(d))}
-        </div>
+        ${lvmHead({ back: "lviGo({ box: 'out' })", label: '연차신청', title: `${leaveTypeLabel(d)} ${periodSummary(d)}`, date: lvmFull(d.submittedAt), right: lvoStatusChip(leaveDisplayStatus(d)),
+            rows: [['보낸사람', lvmMe()], ['받는사람', '관리자'], ['내용', `${leaveTypeLabel(d)} · ${formatDays(d.totalDays || 0)}일${d.promotionNotice ? ' · 📢 사용 계획으로 신청' : ''}`]] })}
         ${reason}
         <div class="lvo-doc print-paper">${renderLeaveSheetHtml(d, lviRequests)}</div>
         <div class="lvo-go"><a href="leave-apply.html">🏖️ 연차신청 화면에서 결재 요청·회수하기 →</a></div>`);
@@ -336,17 +368,12 @@ function lvoView(n) {
     const reqs = (s.requestIds || []).map(rid => lviRequests.find(x => x.id === rid)).filter(Boolean);
     const title = d.plan ? '연차 사용 계획서' : '연차 신청 (회사 지정일)';
     lviBody(`
-        <div class="lvi-detail-head">
-            <button class="lvi-btn" onclick="lviGo({ box: 'out' })">← 발신함</button>
-            <div><b>${title}</b><small>${lviTsFull(s.submittedAt)} 보냄</small></div>
-            ${lvoStageChip(s)}
-        </div>
-        <div class="lvo-mail">
-            <div class="lvo-field"><span>받는 사람</span><b>관리자</b></div>
-            <div class="lvo-field"><span>제목</span><b>${title} (Re: ${lviEsc(d.title)})</b></div>
+        ${lvmHead({ back: "lviGo({ box: 'out' })", label: '연차 사용촉진', title: `${title} <span class="re">Re: ${lviEsc(d.title)}</span>`, date: lvmFull(s.submittedAt), right: lvoStageChip(s),
+            note: `${lvmFull(s.submittedAt)}에 관리자에게 보냈습니다.`, buttons: '<button class="lvm-btn" onclick="printInboxDoc()">🖨 인쇄</button>',
+            rows: [['보낸사람', lvmMe()], ['받는사람', '관리자']] })}
+        <div class="lvo-mail lvm-plain">
             <div class="lvo-mail-body lvo-sent-body">
                 <div class="lvi-paper"><iframe class="lvi-frame" title="${title}" srcdoc="${lviEsc(lvoSheetDoc(d, s))}"></iframe></div>
-                <div style="text-align: right; margin-top: 12px;"><button class="lvi-btn" onclick="printInboxDoc()">🖨 인쇄</button></div>
             </div>
             <details class="lvo-quote"><summary>받은 문서 보기 · ${lviEsc(d.title)} (${lviMD(d.issueDate)})</summary>${lviPaperHtml(d, true)}</details>
         </div>`);
