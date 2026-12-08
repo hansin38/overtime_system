@@ -36,22 +36,43 @@ function showPortalMenu(name) {
     checkInbox();
 }
 
-// 📬 수신함: 확인 전이거나 계획서를 아직 안 낸 촉구서가 있으면 알림
+// 🔔 알림 (수신함 문서): 종 숫자 = 확인 전이거나 계획서를 아직 안 보낸 문서 · 누르면 최근 문서 목록
+let portalNotices = [];
 function checkInbox() {
     let u = null;
     try { u = JSON.parse(sessionStorage.getItem('currentUser')); } catch (e) {}
-    const alertBox = document.getElementById('portal-inbox-alert'), badge = document.getElementById('portal-inbox-badge');
-    alertBox.style.display = 'none'; badge.textContent = '';
+    const badge = document.getElementById('portal-bell-badge');
+    badge.textContent = ''; portalNotices = [];
+    document.getElementById('portal-bell-drop').classList.remove('open');
     if (!u || !u.name) return;
     db.collection('leave_notices').where('name', '==', u.name).where('phone', '==', u.phone).get().then(snap => {
-        const todo = snap.docs.map(d => d.data()).filter(d => !d.confirmedAt || ((d.step === 'n1' || d.step === 'e1') && !d.plan));
-        if (!todo.length) return;
-        const unread = todo.filter(d => !d.readAt).length;
-        badge.textContent = todo.length;
-        alertBox.innerHTML = `🔔 <b>연차 사용 ${todo.some(d => d.step === 'n1' || d.step === 'e1') ? '촉구서' : '지정 통보서'}가 도착했어요</b>${unread ? ` (새 문서 ${unread}건)` : ''}<span>수신함에서 확인하기 →</span>`;
-        alertBox.style.display = 'flex';
-    }).catch(err => console.error('수신함 확인 실패:', err));
+        portalNotices = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
+        const todo = portalNotices.filter(portalNoticeTodo).length;
+        badge.textContent = todo || '';
+    }).catch(err => console.error('알림 확인 실패:', err));
 }
+const portalIsNotice = d => d.step === 'n1' || d.step === 'e1';
+const portalNoticeTodo = d => !d.confirmedAt || (portalIsNotice(d) && !d.plan);
+const portalMD = ymd => ymd ? `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}` : '';
+
+function togglePortalBell(e) {
+    e.stopPropagation();
+    const drop = document.getElementById('portal-bell-drop');
+    if (drop.classList.toggle('open')) {
+        const items = portalNotices.slice(0, 6).map(d => {
+            const state = !d.readAt ? '새 문서' : !d.confirmedAt ? '확인 전'
+                : portalIsNotice(d) ? (d.plan ? '계획서 보냄' : `계획서 작성 필요 · 기한 ${portalMD(d.planDue)}`) : (d.applied ? '연차 신청함' : '확인함');
+            const go = portalIsNotice(d) && d.confirmedAt && !d.plan ? `?box=out&compose=${encodeURIComponent(d.id)}` : `?view=${encodeURIComponent(d.id)}`;
+            return `<div class="it ${portalNoticeTodo(d) ? 'todo' : ''}" onclick="location.href='leave/leave-inbox.html${go}'">
+                <i>${portalIsNotice(d) ? '📢' : '📅'}</i>
+                <div><b>${d.title || '알림'}</b><small>${portalMD(d.issueDate)} · ${state}</small></div>
+                ${portalNoticeTodo(d) ? '<span class="dot"></span>' : ''}
+            </div>`;
+        }).join('');
+        drop.innerHTML = `<div class="h">알림 <span onclick="location.href='leave/leave-inbox.html'">모두 보기</span></div>${items || '<div class="empty">받은 알림이 없어요</div>'}`;
+    }
+}
+document.addEventListener('click', () => document.getElementById('portal-bell-drop')?.classList.remove('open'));
 
 function selectSystem(mode) {
     location.href = (mode === 'leave') ? 'leave/leave-apply.html' : 'employee.html';
