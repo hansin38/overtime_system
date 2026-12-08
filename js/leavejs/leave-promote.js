@@ -148,19 +148,21 @@ function lvpStatus(row, rec) {
     const planDue = n1.date ? lvpAddDays(n1.date, 10) : '';
     const s = {};
     if (row.remain <= 0 && !n1.date) { s.none = true; return s; }
+    // 전달 완료 = 수신함으로 보냈거나, 인쇄본에 직원 서명을 받은 것 (인쇄만 해 둔 건 아직 전달 전 → 2단계 안 넘어감)
+    const delivered = !!(n1.date && (n1.online || n1.signed));
     // 1차 촉구
     const onl = x => x.online.confirmed ? '확인함' : x.online.read ? '열람 · 확인 전' : '안 읽음';
-    if (n1.date) s.n1 = n1.online ? { cls: n1.signed ? 'ok' : 'warn', text: `📨 ${lvpMD(n1.date)} 보냄 · ${onl(n1)}` } : { cls: n1.signed ? 'ok' : 'warn', text: `🖨 ${lvpMD(n1.date)} 인쇄 전달${n1.signed ? ' · 서명' : ' · 서명 전'}` };
+    if (n1.date) s.n1 = n1.online ? { cls: n1.signed ? 'ok' : 'warn', text: `📨 ${lvpMD(n1.date)} 보냄 · ${onl(n1)}` } : (n1.signed ? { cls: 'ok', text: `🖨 ${lvpMD(n1.date)} 인쇄 전달 · 서명` } : { cls: 'now', text: `🖨 ${lvpMD(n1.date)} 인쇄만 함 · 보내거나 서명 받기` });
     else if (t > sch.n1End) s.n1 = { cls: 'bad', text: `기한 지남 (${lvpMD(sch.n1End)})` };
     else if (t >= sch.n1Start) s.n1 = { cls: 'now', text: `지금 전달 (~${lvpMD(sch.n1End)})` };
     else s.n1 = { cls: 'wait', text: `${lvpMD(sch.n1Start)}~${lvpMD(sch.n1End)}` };
     // 직원 사용 계획
     if (plan.date) s.plan = { cls: planDays >= n1Days ? 'ok' : 'warn', text: `${lvpMD(plan.date)} ${plan.online ? '제출' : '받음'} · ${formatDays(planDays)}일${planDays < n1Days ? ` (${formatDays(n1Days - planDays)}일 모자람)` : ''}` };
-    else if (!n1.date) s.plan = { cls: 'off', text: '-' };
+    else if (!delivered) s.plan = { cls: 'off', text: '-' };
     else if (t > planDue) s.plan = { cls: 'bad', text: `미제출 (${lvpMD(planDue)} 지남)` };
     else s.plan = { cls: 'now', text: `기다리는 중 (~${lvpMD(planDue)})` };
     // 2차 지정 통보 (계획이 남은 일수를 다 채우면 필요 없음)
-    const needN2 = n1.date && (plan.date ? planDays < n1Days : t > planDue);
+    const needN2 = delivered && (plan.date ? planDays < n1Days : t > planDue);
     if (n2.date) s.n2 = n2.online ? { cls: n2.signed ? 'ok' : 'warn', text: `📨 ${lvpMD(n2.date)} 보냄 · ${onl(n2)}` } : { cls: n2.signed ? 'ok' : 'warn', text: `🖨 ${lvpMD(n2.date)} 인쇄 통보${n2.signed ? ' · 서명' : ' · 서명 전'}` };
     else if (plan.date && !needN2) s.n2 = { cls: 'off', text: '필요 없음' };
     else if (!needN2) s.n2 = { cls: 'off', text: `-` };
@@ -168,7 +170,7 @@ function lvpStatus(row, rec) {
     else s.n2 = { cls: 'now', text: `지금 통보 (~${lvpMD(sch.n2Due)})` };
     // 전체: 1차 서명 + (계획으로 다 채움 또는 2차 서명)
     const done = n1.date && n1.signed && ((plan.date && !needN2) || (n2.date && n2.signed));
-    s.all = done ? { cls: 'ok', text: '완료' } : n1.date ? { cls: 'now', text: '진행 중' } : { cls: 'wait', text: '시작 전' };
+    s.all = done ? { cls: 'ok', text: '완료' } : delivered ? { cls: 'now', text: '진행 중' } : { cls: 'wait', text: n1.date ? '전달 전' : '시작 전' };
     if (row.kind === 'monthly' && row.extraDays > 0) {
         const e1 = rec.e1 || {}, e2 = rec.e2 || {};
         s.extra = e1.date ? `추가 ${formatDays(row.extraDays)}일: ${lvpMD(e1.date)} 촉구${e2.date ? ` · ${lvpMD(e2.date)} 통보` : ''}`
