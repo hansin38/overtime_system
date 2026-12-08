@@ -809,13 +809,16 @@ function renderLeaveTypeEdit(docId, d) {
     if (!box) return;
     const cur = d.leaveType || 'annual';
     box.innerHTML = `
-        <b>✏️ 휴가 종류 바꾸기</b>
+        <b>✏️ 종류 · 반차 바꾸기</b>
         <select id="lv-type-sel" onchange="document.getElementById('lv-type-etc').style.display = this.value === 'etc' ? '' : 'none'">
             ${Object.entries(LEAVE_TYPES).map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t.label}${t.deduct ? ' (연차 차감)' : ' (차감 안 함)'}</option>`).join('')}
         </select>
         <input id="lv-type-etc" placeholder="예) 민방위, 예비군, 공가" value="${(d.leaveTypeEtc || '').replace(/"/g, '&quot;')}" style="${cur === 'etc' ? '' : 'display: none;'}">
+        <select id="lv-half-sel" title="여러 날이면 오후반차 = 첫날, 오전반차 = 마지막 날이 0.5일">
+            ${['full', 'am', 'pm'].map(k => `<option value="${k}" ${(d.halfDay === 'half' ? 'am' : (d.halfDay || 'full')) === k ? 'selected' : ''}>${HALF_LABELS[k]}</option>`).join('')}
+        </select>
         <button type="button" onclick="saveLeaveType('${docId}')">변경</button>
-        <small>지금: <b>${leaveTypeLabel(d)}</b> · ${isDeductible(d) ? '연차에서 차감' : '연차 차감 안 함'}</small>`;
+        <small>지금: <b>${leaveTypeLabel(d)}${halfDayNote(d)}</b> · ${formatDays(d.totalDays || 0)}일 · ${isDeductible(d) ? '연차에서 차감' : '연차 차감 안 함'}</small>`;
 }
 function saveLeaveType(docId) {
     const req = leaveAdminRequests.find(r => r.id === docId);
@@ -824,9 +827,17 @@ function saveLeaveType(docId) {
     const etc = type === 'etc' ? document.getElementById('lv-type-etc').value.trim() : '';
     if (type === 'etc' && !etc) { alert('기타 내용을 적어 주세요. (예: 민방위)'); return; }
     const label = type === 'etc' ? `기타(${etc})` : LEAVE_TYPES[type].label;
-    if (!confirm(`${req.data.employeeName} · ${periodSummary(req.data)}\n휴가 종류를 '${label}'(으)로 바꿀까요?\n${LEAVE_TYPES[type].deduct ? '연차에서 차감됩니다.' : '연차에서 차감되지 않고, 월별 현황에는 표시만 됩니다.'}`)) return;
-    const upd = { leaveType: type, leaveTypeEtc: etc, deductible: LEAVE_TYPES[type].deduct,
-        typeChange: { from: leaveTypeLabel(req.data), to: label, at: firebase.firestore.FieldValue.serverTimestamp() } };
+    // 반차: 날짜는 그대로, 하루면 그날 0.5일 / 여러 날이면 오후반차=첫날 · 오전반차=마지막 날만 0.5일 (신청 화면과 같은 규칙)
+    const half = document.getElementById('lv-half-sel').value;
+    const logs = (req.data.detailLogs || []).map(l => ({ ...l, type: 'full', days: 1 })).sort((x, y) => x.date.localeCompare(y.date));
+    if (logs.length && half !== 'full') { const t = half === 'pm' ? logs[0] : logs[logs.length - 1]; t.type = half; t.days = 0.5; }
+    const total = logs.reduce((s, l) => s + l.days, 0);
+    const before = `${leaveTypeLabel(req.data)}${halfDayNote(req.data)} ${formatDays(req.data.totalDays || 0)}일`;
+    const after = `${label}${halfDayNote({ ...req.data, halfDay: half })} ${formatDays(total)}일`;
+    if (before === after) { alert('바뀐 내용이 없어요.'); return; }
+    if (!confirm(`${req.data.employeeName} · ${periodSummary(req.data)}\n\n${before}  →  ${after}\n\n이렇게 바꿀까요? ${LEAVE_TYPES[type].deduct ? '연차에서 차감됩니다.' : '연차에서 차감되지 않고, 월별 현황에는 표시만 됩니다.'}`)) return;
+    const upd = { leaveType: type, leaveTypeEtc: etc, deductible: LEAVE_TYPES[type].deduct, halfDay: half, detailLogs: logs, totalDays: total,
+        typeChange: { from: before, to: after, at: firebase.firestore.FieldValue.serverTimestamp() } };
     db.collection('leave_requests').doc(docId).update(upd).then(() => {
         Object.assign(req.data, upd, { typeChange: { ...upd.typeChange, at: null } });
         applyLeaveFilters();

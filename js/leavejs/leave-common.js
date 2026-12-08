@@ -190,7 +190,7 @@ function renderMonthlyTableHtml(year, requests, tableClass, showDays = false) {
     const months = computeMonthlyUsage(year, requests);
     const head = months.map((_, i) => `<th>${i + 1}월</th>`).join('');
     const cells = months.map(entries => `<td>${entries.map(e => {
-        const dayText = e.firstDay === e.lastDay ? `${e.firstDay}일${e.half ? '(반)' : ''}` : `${e.firstDay}~${e.lastDay}일`;
+        const dayText = e.firstDay === e.lastDay ? `${e.firstDay}일` : `${e.firstDay}~${e.lastDay}일`;
         const countText = e.nd ? e.label : showDays ? `${formatDays(e.days)}일` : formatDays(e.cumulative);
         return `<div class="${[e.pending ? 'leave-pending' : '', e.nd ? 'leave-nd' : ''].join(' ').trim()}" ${e.nd ? 'title="연차에서 차감되지 않는 휴가"' : ''}>${dayText}<br>(${countText})</div>`;
     }).join('')}</td>`).join('');
