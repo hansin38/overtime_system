@@ -70,17 +70,19 @@
             </div>
 
             <div class="leave-field leave-field-period">
-                <div class="leave-field-title">📅 휴가 기간</div>
-                <div class="leave-period-group">
-                    <input type="date" id="leave-start-date" onchange="onLeaveStartChange()">
-                    <span>~</span>
-                    <input type="date" id="leave-end-date" onchange="updateLeavePeriod()">
-                    <select id="leave-half-day" onchange="updateLeavePeriod()">
-                        <option value="full">전일</option>
-                        <option value="am">오전반차</option>
-                        <option value="pm">오후반차</option>
-                    </select>
-                    <span class="leave-total-chip">총 <span id="leave-total-days">0.0 일</span></span>
+                <div class="leave-field-title">📅 휴가 기간 <span id="lcal-summary" class="lcal-summary"></span></div>
+                <!-- 달력에서 시작일 → 끝날 차례로 누르기 (값은 아래 숨은 칸에 담겨 기존 계산·저장에 그대로 쓰임) -->
+                <input type="hidden" id="leave-start-date">
+                <input type="hidden" id="leave-end-date">
+                <input type="hidden" id="leave-half-day" value="full">
+                <div id="lcal" class="lcal"></div>
+                <div class="lcal-half">
+                    <span>구분</span>
+                    <div class="lcal-seg" id="lcal-seg">
+                        <button type="button" data-v="full" onclick="setLeaveHalf('full')">전일</button>
+                        <button type="button" data-v="am" onclick="setLeaveHalf('am')">오전반차</button>
+                        <button type="button" data-v="pm" onclick="setLeaveHalf('pm')">오후반차</button>
+                    </div>
                 </div>
                 <small id="leave-period-hint" class="leave-field-hint">주말·공휴일은 자동으로 제외됩니다. 여러 날 + 반차: 오후반차는 첫날, 오전반차는 마지막 날이 0.5일입니다.</small>
             </div>

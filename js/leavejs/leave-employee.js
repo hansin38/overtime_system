@@ -150,6 +150,7 @@ function loadMyLeaveBalance() {
             myLeaveRequests = reqSnap.docs.map(doc => ({ id: doc.id, data: doc.data() }));
             renderBalanceBox();
             renderMonthlyUsage();
+            updateLeavePeriod();   // 이미 신청한 날을 달력에 표시
         })
         .catch(err => {
             if (err && err.message === 'RESIGNED') return;   // 퇴사자 → 이미 첫 화면으로 보냄
@@ -242,13 +243,28 @@ function onLeaveTypeChange() {
 }
 
 // 기간·반차 변경 시 일수 재계산 (반차는 항상 선택 가능)
-const PERIOD_HINT = "주말·공휴일은 자동으로 제외됩니다. 여러 날 + 반차: 오후반차는 첫날, 오전반차는 마지막 날이 0.5일입니다.";
+const PERIOD_HINT = "달력에서 시작일과 끝날을 차례로 누르세요. 주말·공휴일은 자동으로 제외됩니다. 여러 날 + 반차: 오후반차는 첫날, 오전반차는 마지막 날이 0.5일입니다.";
 
 // 시작일을 고르면(입력·달력 모두) 종료일도 같은 날로 맞춤 → 기본 하루(1.0일). 여러 날이면 종료일만 다시 고르면 됨
 function onLeaveStartChange() {
     const startEl = document.getElementById('leave-start-date');
     const endEl = document.getElementById('leave-end-date');
     if (startEl.value) endEl.value = startEl.value;
+    updateLeavePeriod();
+}
+
+// 총 일수 칸에 숫자를 넣으면: 시작일부터 평일(주말·공휴일 빼고)만 세어 그 일수째 되는 날을 종료일로
+function onLeaveDaysInput() {
+    const startEl = document.getElementById('leave-start-date');
+    const endEl = document.getElementById('leave-end-date');
+    const n = Math.floor(Number(document.getElementById('leave-days-input').value));
+    if (!startEl.value || !n || n < 1) return;
+    let d = startEl.value, count = 0;
+    for (let guard = 0; guard < 400; guard++) {
+        if (!isOffDay(d)) { count++; if (count >= Math.min(n, 60)) break; }
+        const x = parseYmd(d); x.setDate(x.getDate() + 1); d = toYmd(x);
+    }
+    endEl.value = d;
     updateLeavePeriod();
 }
 
@@ -262,7 +278,8 @@ function updateLeavePeriod() {
 
     const logs = buildLeaveLogs(startEl.value, endEl.value, halfEl.value);
     const total = logs.reduce((sum, l) => sum + l.days, 0);
-    document.getElementById('leave-total-days').innerText = `${total.toFixed(1)} 일`;
+    const daysEl = document.getElementById('leave-days-input');
+    if (daysEl && document.activeElement !== daysEl) daysEl.value = formatDays(total);
 
     const hint = document.getElementById('leave-period-hint');
     if (hint) {
@@ -272,7 +289,65 @@ function updateLeavePeriod() {
             hint.innerText = PERIOD_HINT;
         }
     }
+    renderLeaveCal(total);
 }
+
+// -----------------------------------------------------------------
+// 📅 휴가 기간 달력: 시작일 → 끝날 차례로 누르기 (끝날을 시작일보다 앞에 누르면 새로 시작)
+// -----------------------------------------------------------------
+let lcalMonth = '';        // 보이는 달 'YYYY-MM'
+let lcalPicking = false;   // 시작일만 고르고 끝날을 기다리는 중
+function renderLeaveCal(total) {
+    const box = document.getElementById('lcal');
+    if (!box) return;
+    const st = document.getElementById('leave-start-date').value, en = document.getElementById('leave-end-date').value;
+    const half = document.getElementById('leave-half-day').value;
+    if (!lcalMonth) lcalMonth = (st || toYmd(new Date())).slice(0, 7);
+    const [y, m] = lcalMonth.split('-').map(Number);
+    const first = new Date(y, m - 1, 1), last = new Date(y, m, 0).getDate();
+    const taken = new Set();
+    myLeaveRequests.forEach(({ id, data }) => { if (ACTIVE_STATUSES.includes(data.status) && id !== originDocIdForRewrite) (data.detailLogs || []).forEach(l => taken.add(l.date)); });
+    const minM = `${FISCAL_YEAR - 1}-01`, maxM = `${FISCAL_YEAR + 1}-12`;
+    let cells = '';
+    for (let i = 0; i < first.getDay(); i++) cells += '<div class="lcal-day empty"></div>';
+    for (let day = 1; day <= last; day++) {
+        const ymd = `${y}-${pad2(m)}-${pad2(day)}`, wd = new Date(y, m - 1, day).getDay();
+        const off = isOffDay(ymd), hol = holidays.includes(ymd), isTaken = taken.has(ymd);
+        const inRange = st && en && ymd >= st && ymd <= en;
+        const edge = ymd === st || ymd === en;
+        const cls = ['lcal-day', wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : '', off ? 'off' : '', isTaken ? 'taken' : '',
+            inRange ? (edge && !off ? 'edge' : off ? 'range-off' : 'range') : '', ymd === toYmd(new Date()) ? 'today' : ''].filter(Boolean).join(' ');
+        const can = !off && !isTaken;
+        const tag = isTaken ? '신청함' : inRange && !off ? (half !== 'full' && ((half === 'pm' && ymd === st) || (half === 'am' && ymd === en)) ? '반차' : '') : '';
+        cells += `<div class="${cls}" ${can ? `onclick="pickLeaveDay('${ymd}')"` : ''} title="${isTaken ? '이미 신청한 날' : off ? (hol ? '공휴일' : '주말') : ''}"><span>${day}</span>${tag ? `<em>${tag}</em>` : ''}</div>`;
+    }
+    box.innerHTML = `
+        <div class="lcal-head">
+            <button type="button" onclick="moveLeaveCal(-1)" ${lcalMonth <= minM ? 'disabled' : ''}>◀</button>
+            <b>${y}년 ${m}월</b>
+            <button type="button" onclick="moveLeaveCal(1)" ${lcalMonth >= maxM ? 'disabled' : ''}>▶</button>
+            ${lcalPicking ? '<small>끝날을 누르세요 (하루면 같은 날 한 번 더)</small>' : ''}
+        </div>
+        <div class="lcal-week">${WEEKDAY_NAMES.map((w, i) => `<div class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}</div>
+        <div class="lcal-grid">${cells}</div>`;
+    const md = v => { const d = parseYmd(v); return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAY_NAMES[d.getDay()]})`; };
+    const sum = document.getElementById('lcal-summary');
+    if (sum) sum.innerHTML = st ? `${st === en ? md(st) : `${md(st)} ~ ${md(en)}`}${half !== 'full' ? ` · ${HALF_LABELS[half]}` : ''} · <b>총 ${formatDays(total ?? 0)}일</b>` : '';
+    document.querySelectorAll('#lcal-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === half));
+}
+function pickLeaveDay(ymd) {
+    const startEl = document.getElementById('leave-start-date'), endEl = document.getElementById('leave-end-date');
+    if (!lcalPicking || !startEl.value || ymd < startEl.value) { startEl.value = ymd; endEl.value = ymd; lcalPicking = true; }
+    else { endEl.value = ymd; lcalPicking = false; }
+    updateLeavePeriod();
+}
+function moveLeaveCal(k) {
+    const [y, m] = lcalMonth.split('-').map(Number);
+    const d = new Date(y, m - 1 + k, 1);
+    lcalMonth = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+    updateLeavePeriod();
+}
+function setLeaveHalf(v) { document.getElementById('leave-half-day').value = v; updateLeavePeriod(); }
 
 function readLeaveForm() {
     const leaveType = getSelectedLeaveType();
@@ -305,6 +380,7 @@ function resetFormRows() {
     const today = toYmd(new Date());
     document.getElementById('leave-start-date').value = today;
     document.getElementById('leave-end-date').value = today;
+    lcalMonth = today.slice(0, 7); lcalPicking = false;
     const halfEl = document.getElementById('leave-half-day');
     if (halfEl) halfEl.value = 'full';
     onLeaveTypeChange();
@@ -319,6 +395,7 @@ function loadLeaveTempData(data) {
     document.getElementById('leave-type-etc').value = data.leaveTypeEtc || "";
     document.getElementById('leave-start-date').value = data.startDate || "";
     document.getElementById('leave-end-date').value = data.endDate || "";
+    lcalMonth = (data.startDate || toYmd(new Date())).slice(0, 7); lcalPicking = false;
     document.getElementById('leave-reason').value = data.reason || "";
     document.getElementById('leave-emergency-contact').value = data.emergencyContact || "";
     document.getElementById('leave-half-day').value = data.halfDay || 'full';
