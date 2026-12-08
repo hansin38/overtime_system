@@ -30,6 +30,8 @@ let lviNotices = [];          // [{ id, data }]
 let lviRequests = [];         // 내 연차 신청 [{ id, data }]
 let lviOts = [];              // 내 연장근무일지 [{ id, data }]
 let lvoFilter = sessionStorage.getItem('lvoFilter') || 'all';   // 발신함 거르기: all | ot | leave | promo
+let lvoStage = sessionStorage.getItem('lvoStage') || 'all';     // 결재 상태 거르기: all | wait | done | bad | gray
+let lvoSort = sessionStorage.getItem('lvoSort') || 'new';       // 정렬: new 최신순 | old 오래된 순 | stage 상태순(결재 대기 먼저)
 let lviOpen = null;           // 보고 있는 문서 { id, data }
 let lvoSel = {};              // 새 메시지: 고른 날 { 'YYYY-MM-DD': 'full'|'am'|'pm' }
 let lvoMonth = '';            // 새 메시지: 달력에 보이는 달 'YYYY-MM'
@@ -237,11 +239,11 @@ function lvoRows() {
     const inPlan = new Set();
     lviNotices.forEach(({ data: d }) => { const sd = lviSent(d); if (sd) (sd.requestIds || []).forEach(x => inPlan.add(x)); });
     lviOts.forEach(({ id, data: d }) => rows.push({ type: 'ot', at: ms(d.submittedAt), go: `{ box: 'out', ot: '${id}' }`, icon: '📝',
-        title: d.title || '연장근무일지', sub: `연장근무일지 · ${Number(d.totalHours || 0).toFixed(1)}시간 · ${(d.detailLogs || []).length}건`, chip: lvoOtChip(d.status) }));
+        title: d.title || '연장근무일지', sub: `연장근무일지 · ${Number(d.totalHours || 0).toFixed(1)}시간 · ${(d.detailLogs || []).length}건`, chip: lvoOtChip(d.status), stage: lvoStageKey(d.status) }));
     lviRequests.filter(({ id }) => !inPlan.has(id)).forEach(({ id, data: d }) => rows.push({ type: 'leave', at: ms(d.submittedAt), go: `{ box: 'out', leave: '${id}' }`, icon: '🏖️',
-        title: `${leaveTypeLabel(d)} ${periodSummary(d)}`, sub: `연차신청 · ${formatDays(d.totalDays || 0)}일${d.promotionNotice ? ' · 📢 사용 계획으로 신청' : ''}`, chip: lvoStatusChip(leaveDisplayStatus(d)) }));
+        title: `${leaveTypeLabel(d)} ${periodSummary(d)}`, sub: `연차신청 · ${formatDays(d.totalDays || 0)}일${d.promotionNotice ? ' · 📢 사용 계획으로 신청' : ''}`, chip: lvoStatusChip(leaveDisplayStatus(d)), stage: lvoStageKey(leaveDisplayStatus(d)) }));
     lviNotices.forEach(({ id, data: d }) => { const s = lviSent(d); if (s) rows.push({ type: 'promo', at: ms(s.submittedAt), go: `{ box: 'out', view: '${id}' }`, icon: '📢',
-        title: d.plan ? '연차 사용 계획서' : '연차 신청 (회사 지정일)', sub: `사용촉진 · ${lviMD(lviTs(s.submittedAt))} 보냄 · ${formatDays(lvoDays(s.items))}일 · 연차 신청 ${(s.requestIds || []).length}건 (${lvoReqSummary(s.requestIds)})`, chip: lvoStageChip(s) }); });
+        title: d.plan ? '연차 사용 계획서' : '연차 신청 (회사 지정일)', sub: `사용촉진 · ${lviMD(lviTs(s.submittedAt))} 보냄 · ${formatDays(lvoDays(s.items))}일 · 연차 신청 ${(s.requestIds || []).length}건 (${lvoReqSummary(s.requestIds)})`, chip: lvoStageChip(s), stage: ({ todo: 'wait', done: 'done', bad: 'bad', gray: 'gray' })[lvoPlanStage(s).cls] }); });
     return rows.sort((x, y) => y.at - x.at);
 }
 function lvoOtChip(st) {
@@ -250,14 +252,29 @@ function lvoOtChip(st) {
     return `<span class="lvi-chip ${cls}">${text}</span>`;
 }
 const lvoAt = ms => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '. ' : ''}${d.getMonth() + 1}/${d.getDate()}`; };
+// 결재 상태 묶음: 결재 대기·결재 중 / 승인 / 반려·반송 / 회수
+function lvoStageKey(st) {
+    if (st === '승인') return 'done';
+    if (st === '반려' || st === '반송' || st === '승인취소') return 'bad';
+    if (st === '작성') return 'gray';
+    return 'wait';
+}
+const LVO_STAGES = [['all', '전체'], ['wait', '결재 대기·중'], ['done', '승인'], ['bad', '반려·반송'], ['gray', '회수']];
+const LVO_STAGE_ORDER = { wait: 0, bad: 1, done: 2, gray: 3 };
+function setLvoStage(v) { lvoStage = v; sessionStorage.setItem('lvoStage', v); lvoList(); }
+function setLvoSort(v) { lvoSort = v; sessionStorage.setItem('lvoSort', v); lvoList(); }
 function setLvoFilter(f) { lvoFilter = f; sessionStorage.setItem('lvoFilter', f); lvoList(); }
 
 function lvoList() {
     lviOpen = null;
     const drafts = lviNotices.filter(({ data: d }) => lviIsNotice(d) && d.confirmedAt && !d.plan);
     const all = lvoRows();
-    const rows = lvoFilter === 'all' ? all : all.filter(x => x.type === lvoFilter);
+    const byType = lvoFilter === 'all' ? all : all.filter(x => x.type === lvoFilter);
+    const rows = (lvoStage === 'all' ? byType : byType.filter(x => x.stage === lvoStage)).slice();
+    if (lvoSort === 'old') rows.reverse();
+    if (lvoSort === 'stage') rows.sort((x, y) => LVO_STAGE_ORDER[x.stage] - LVO_STAGE_ORDER[y.stage] || y.at - x.at);
     const cnt = t => all.filter(x => t === 'all' || x.type === t).length;
+    const scnt = k => byType.filter(x => k === 'all' || x.stage === k).length;
     let html = '';
     if (drafts.length) {
         html += `<div class="lvo-section">✏️ 작성할 계획서</div>` + drafts.map(({ id, data: d }) => `
@@ -270,13 +287,15 @@ function lvoList() {
     }
     html += `<div class="lvo-section lvo-filter-row"><span>📤 제출한 서류</span><div class="lvo-filters">${[['all', '전체'], ['ot', '📝 연장근무'], ['leave', '🏖️ 연차'], ['promo', '📢 사용촉진']]
         .map(([k, l]) => `<button type="button" class="${lvoFilter === k ? 'on' : ''}" onclick="setLvoFilter('${k}')">${l} <small>${cnt(k)}</small></button>`).join('')}</div></div>`;
+    html += `<div class="lvo-stage-row"><div class="lvo-stages"><span>결재 상태</span>${LVO_STAGES.map(([k, l]) => `<button type="button" class="st-${k} ${lvoStage === k ? 'on' : ''}" onclick="setLvoStage('${k}')">${l} <small>${scnt(k)}</small></button>`).join('')}</div>
+        <select class="lvo-sort" onchange="setLvoSort(this.value)">${[['new', '최신순'], ['old', '오래된 순'], ['stage', '상태순 (결재 대기 먼저)']].map(([k, l]) => `<option value="${k}" ${lvoSort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
     html += rows.length ? rows.map(x => `
         <div class="lvi-item" onclick="lviGo(${x.go})">
             <div class="lvi-icon">${x.icon}</div>
             <div class="lvi-main"><b>${lviEsc(x.title)}</b><small>${x.sub}</small></div>
             <div class="lvi-date">${lvoAt(x.at)}</div>
             ${x.chip}
-        </div>`).join('') : `<div class="lvi-empty small">제출한 서류가 없어요.</div>`;
+        </div>`).join('') : `<div class="lvi-empty small">${lvoStage === 'all' ? '제출한 서류가 없어요.' : '이 상태의 서류가 없어요.'}</div>`;
     lviBody(html);
 }
 
