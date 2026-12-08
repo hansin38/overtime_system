@@ -64,7 +64,7 @@
             <div class="leave-field leave-field-period">
                 <div class="leave-field-title">📅 휴가 기간</div>
                 <div class="leave-period-group">
-                    <input type="date" id="leave-start-date" onchange="updateLeavePeriod()">
+                    <input type="date" id="leave-start-date" onchange="onLeaveStartChange()">
                     <span>~</span>
                     <input type="date" id="leave-end-date" onchange="updateLeavePeriod()">
                     <select id="leave-half-day" onchange="updateLeavePeriod()">
@@ -79,7 +79,7 @@
 
             <div class="leave-field leave-field-reason">
                 <div class="leave-field-title">📝 휴가 사유</div>
-                <input type="text" id="leave-reason" placeholder="예) 개인 사정">
+                <input type="text" id="leave-reason" placeholder="휴가 사유를 입력해 주세요">
             </div>
 
             <div class="leave-field leave-field-contact">

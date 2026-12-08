@@ -33,11 +33,15 @@ const FISCAL_YEAR = new Date().getFullYear(); // 회계연도 = 달력 연도(1/
 // -----------------------------------------------------------------
 // 2. 로그인 가드 / 로그아웃 (employee.js와 동일한 패턴)
 // -----------------------------------------------------------------
+const DEFAULT_LEAVE_REASON = "개인 사정";
+
 // 작성 중인 내용이 있는지 (연차 페이지는 자동 저장이 없으므로 이동 전 확인용)
 function isLeaveFormDirty() {
     if (getSelectedLeaveType()) return true;
     if (isLeavePeriodChanged()) return true;
-    return ['leave-reason', 'leave-emergency-contact', 'leave-type-etc']
+    const reason = (document.getElementById('leave-reason')?.value || '').trim();
+    if (reason !== '' && reason !== DEFAULT_LEAVE_REASON) return true;   // 기본 사유 그대로면 작성 안 한 것으로
+    return ['leave-emergency-contact', 'leave-type-etc']
         .some(id => (document.getElementById(id)?.value || '').trim() !== '');
 }
 // 휴가 기간이 기본값(오늘~오늘)에서 바뀌었는지
@@ -234,6 +238,14 @@ function onLeaveTypeChange() {
 // 기간·반차 변경 시 일수 재계산 (반차는 항상 선택 가능)
 const PERIOD_HINT = "주말·공휴일은 자동으로 제외됩니다. 여러 날 + 반차: 오후반차는 첫날, 오전반차는 마지막 날이 0.5일입니다.";
 
+// 시작일을 고르면(입력·달력 모두) 종료일도 같은 날로 맞춤 → 기본 하루(1.0일). 여러 날이면 종료일만 다시 고르면 됨
+function onLeaveStartChange() {
+    const startEl = document.getElementById('leave-start-date');
+    const endEl = document.getElementById('leave-end-date');
+    if (startEl.value) endEl.value = startEl.value;
+    updateLeavePeriod();
+}
+
 function updateLeavePeriod() {
     const startEl = document.getElementById('leave-start-date');
     const endEl = document.getElementById('leave-end-date');
@@ -281,6 +293,8 @@ function resetFormRows() {
         const el = document.getElementById(id);
         if (el) el.value = "";
     });
+    // 휴가 사유는 '개인 사정'으로 기본 입력 (필요하면 지우고 고쳐 씀)
+    document.getElementById('leave-reason').value = DEFAULT_LEAVE_REASON;
     // 휴가 기간은 오늘~오늘로 기본 입력
     const today = toYmd(new Date());
     document.getElementById('leave-start-date').value = today;
