@@ -21,6 +21,9 @@
             <h2>사내 통합 관리 시스템</h2>
             <p><b id="portal-user-name"></b>님, 이용하실 서비스를 선택해 주세요.</p>
 
+            <!-- 🔔 회사가 보낸 연차 사용 촉구서 등 (확인·계획서 제출 전이면 표시) -->
+            <div id="portal-inbox-alert" class="portal-inbox-alert" style="display: none;" onclick="location.href='leave/leave-inbox.html'"></div>
+
             <div class="portal-btn-group">
                 <!-- 연장근무 선택 버튼 -->
                 <button class="btn-ot" onclick="selectSystem('ot')">
@@ -33,6 +36,7 @@
                 </button>
             </div>
 
+            <div class="portal-inbox-link" onclick="location.href='leave/leave-inbox.html'">📬 수신함 <span id="portal-inbox-badge"></span></div>
             <span class="portal-logout" onclick="logoutUser()">로그아웃</span>
         </div>
     </div>

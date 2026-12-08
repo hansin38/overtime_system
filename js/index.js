@@ -33,6 +33,24 @@ function showPortalMenu(name) {
     document.getElementById('login-container').style.display = 'none';
     document.getElementById('portal-user-name').innerText = name;
     document.getElementById('portal-main-screen').style.display = 'block';
+    checkInbox();
+}
+
+// 📬 수신함: 확인 전이거나 계획서를 아직 안 낸 촉구서가 있으면 알림
+function checkInbox() {
+    let u = null;
+    try { u = JSON.parse(sessionStorage.getItem('currentUser')); } catch (e) {}
+    const alertBox = document.getElementById('portal-inbox-alert'), badge = document.getElementById('portal-inbox-badge');
+    alertBox.style.display = 'none'; badge.textContent = '';
+    if (!u || !u.name) return;
+    db.collection('leave_notices').where('name', '==', u.name).where('phone', '==', u.phone).get().then(snap => {
+        const todo = snap.docs.map(d => d.data()).filter(d => !d.confirmedAt || ((d.step === 'n1' || d.step === 'e1') && !d.plan));
+        if (!todo.length) return;
+        const unread = todo.filter(d => !d.readAt).length;
+        badge.textContent = todo.length;
+        alertBox.innerHTML = `🔔 <b>연차 사용 ${todo.some(d => d.step === 'n1' || d.step === 'e1') ? '촉구서' : '지정 통보서'}가 도착했어요</b>${unread ? ` (새 문서 ${unread}건)` : ''}<span>수신함에서 확인하기 →</span>`;
+        alertBox.style.display = 'flex';
+    }).catch(err => console.error('수신함 확인 실패:', err));
 }
 
 function selectSystem(mode) {

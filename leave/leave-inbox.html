@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>수신함</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/leave-style.css">
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="with-side-nav">
+
+    <!-- 왼쪽 세로 메뉴: 위 업무(연장근무·연차신청) / 선 아래 📬 수신함 -->
+    <nav class="side-nav">
+        <div class="side-nav-home" onclick="location.href='../index.html'">☰ 메뉴</div>
+        <div class="side-nav-label">업무</div>
+        <div class="side-nav-item" onclick="location.href='../employee.html'">📝 연장근무</div>
+        <div class="side-nav-item" onclick="location.href='../leave/leave-apply.html'">🏖️ 연차신청</div>
+        <div class="side-nav-sep"></div>
+        <div class="side-nav-item active" >📬 수신함 <span id="inbox-badge" class="inbox-badge"></span></div>
+    </nav>
+
+    <!-- 📬 수신함: 회사가 보낸 연차 사용 촉구서·지정 통보서 (js/leavejs/leave-inbox.js) -->
+    <div id="main-system" class="container">
+        <div class="top-nav" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dee2e6; padding-bottom: 10px; margin-bottom: 25px;">
+            <div></div>
+            <div style="font-size: 13px; color: #333; font-weight: bold;">
+                <span id="user-display">로드 중...</span>
+                <span class="nav-link" style="margin-left: 10px;" onclick="logoutInboxUser()">로그아웃</span>
+            </div>
+        </div>
+
+        <div style="margin: 50px 0 30px 0;">
+            <h2 style="margin: 0;">📬 수신함</h2>
+            <p style="color: #888; font-size: 14px; margin: 8px 0 0;">회사가 보낸 연차 사용 촉구서·지정 통보서를 확인하고, 사용 계획서를 제출하는 곳이에요.</p>
+        </div>
+
+        <!-- 목록 -->
+        <div id="lvi-list"></div>
+
+        <!-- 문서 보기 -->
+        <div id="lvi-detail" style="display: none;"></div>
+    </div>
+
+    <script src="../js/ot-rules.js"></script> <!-- 공휴일 목록(holidays) 공용 -->
+    <script src="../js/leavejs/leave-common.js"></script>
+    <script src="../js/leavejs/leave-inbox.js"></script>
+</body>
+</html>

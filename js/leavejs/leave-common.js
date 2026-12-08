@@ -298,3 +298,29 @@ function renderLeaveSheetHtml(data, requests, options = {}) {
         </div>
     `;
 }
+
+// 📢 연차 사용촉진 촉구서·지정 통보서 양식 (관리자 인쇄 · 직원 수신함 보기 공용 · js/leavejs/leave-promote.js, leave-inbox.js)
+const LVP_PRINT_CSS = `
+    @page { size: A4; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #fff; font-family: 'Malgun Gothic', sans-serif; color: #222; }
+    .lv-page { width: 210mm; min-height: 296mm; box-sizing: border-box; padding: 16mm 19mm 12mm; page-break-after: always; }
+    .lv-page:last-child { page-break-after: auto; }
+    .lv-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #888; }
+    .lv-top img { height: 34px; }
+    h1 { text-align: center; font-size: 24px; letter-spacing: 4px; margin: 20px 0 22px; padding-bottom: 12px; border-bottom: 2px solid #333; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid #999; padding: 9px 6px; text-align: center; }
+    th { background: #f1f3f5; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .lv-info th { width: 14%; } .lv-info td { width: 36%; }
+    .lv-num { margin-top: 14px; } .lv-num b { font-size: 15px; }
+    .lv-text { font-size: 13px; line-height: 1.85; margin: 14px 2px 0; text-align: justify; word-break: keep-all; }
+    .lv-plan { margin-top: 12px; } .lv-plan td { padding: 8px 4px; } .lv-plan td:nth-child(3) { border-right: 2px solid #777; }
+    .lv-issuer { text-align: center; margin-top: 22px; font-size: 14px; line-height: 2.1; }
+    .lv-co { font-weight: bold; font-size: 15px; letter-spacing: 1px; }
+    .lv-receipt { margin-top: 18px; text-align: center; font-size: 13px; color: #444; line-height: 2; }
+    .lv-cut { text-align: center; color: #aaa; font-size: 11px; letter-spacing: 6px; margin: 20px 0 12px; border-top: 1px dashed #bbb; padding-top: 6px; }
+    .lv-sub { font-weight: bold; font-size: 15.5px; text-align: center; }
+    .lv-rec-pick { text-align: center; font-size: 11.5px; color: #777; margin-top: 6px; }
+    .lv-sub small { font-weight: normal; font-size: 11.5px; color: #777; }
+    .lv-sign2 { text-align: right; font-size: 12.5px; margin-top: 14px; color: #444; }
+`;

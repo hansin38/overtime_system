@@ -95,6 +95,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
     resetFormRows();
     loadMyLeaveBalance();
+    // 📬 수신함: 확인 전이거나 계획서를 아직 안 낸 촉구서 개수
+    db.collection('leave_notices').where('name', '==', currentUser.name).where('phone', '==', currentUser.phone).get().then(snap => {
+        const n = snap.docs.map(d => d.data()).filter(d => !d.confirmedAt || ((d.step === 'n1' || d.step === 'e1') && !d.plan)).length;
+        const b = document.getElementById('inbox-badge');
+        if (b && n) b.textContent = n;
+    }).catch(() => {});
 });
 
 // -----------------------------------------------------------------

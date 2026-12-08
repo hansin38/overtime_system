@@ -23,6 +23,8 @@ service cloud.firestore {
     match /temp_requests/{id} { allow read, write: if true; }
     match /leave_requests/{id} { allow read, write: if true; }
     match /leave_temp_requests/{id} { allow read, write: if true; }
+    // 📬 연차 사용 촉구서·지정 통보서 수신함 (직원이 로그인 없이 열람·확인·계획서 제출)
+    match /leave_notices/{id} { allow read, write: if true; }
 
     // 🔒 급여: 관리자만
     match /payroll_profiles/{id} { allow read, write: if isAdmin(); }
@@ -36,6 +38,9 @@ service cloud.firestore {
 
     // 🏛 협회 관리 (기술자 협회 가입·교육 현황 · 연락처·생년월일 포함이라 관리자만)
     match /association_members/{id} { allow read, write: if isAdmin(); }
+
+    // 📢 연차 사용촉진 기록 (촉구서·지정 통보서 전달일·서명 · 관리자만)
+    match /leave_promotions/{id} { allow read, write: if isAdmin(); }
 
     // 💼 CFO 사이트 (별도 저장소 CFO · 통장·계산서·계약 · 계좌번호·금액 포함이라 관리자만)
     // 🎓 인사·자격 (hr_ · 직원정보·경력 · 주소·연락처·생년월일 포함이라 관리자만)

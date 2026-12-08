@@ -108,3 +108,11 @@
     background: #fff !important;
     box-sizing: border-box;
 }
+/* 📬 수신함 알림 (연차 사용 촉구서 등 · js/index.js checkInbox) */
+#portal-main-screen .portal-inbox-alert { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: #fff4e6; border: 1px solid #ffc078; color: #a64b00; border-radius: 10px; padding: 14px 18px; margin: -10px 0 26px; font-size: 15px; cursor: pointer; }
+#portal-main-screen .portal-inbox-alert:hover { background: #ffe8cc; }
+#portal-main-screen .portal-inbox-alert span { font-size: 13px; font-weight: bold; text-decoration: underline; margin-left: 4px; }
+#portal-main-screen .portal-inbox-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 26px; padding: 10px 22px; border: 1px solid #dee2e6; border-radius: 20px; font-size: 15px; font-weight: bold; color: #333; cursor: pointer; }
+#portal-main-screen .portal-inbox-link:hover { background: #f8f9fa; }
+#portal-inbox-badge:not(:empty) { background: #fa5252; color: #fff; font-size: 12px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; padding: 0 6px; box-sizing: border-box; }
+#portal-main-screen .portal-logout { display: block; }

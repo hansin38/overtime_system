@@ -548,7 +548,7 @@ function switchAdminTab(tab) {
         initLeaveYearSelect();
         loadLeaveAdmin();
         leaveAdminLoaded = true;
-        if (recallAdminView('leaveSubTab') === 'summary') switchLeaveSubTab('summary');   // 연차 관리 안의 작은 탭도 기억
+        if (['summary', 'promote'].includes(recallAdminView('leaveSubTab'))) switchLeaveSubTab(recallAdminView('leaveSubTab'));   // 연차 관리 안의 작은 탭도 기억
     }
 }
 
@@ -603,6 +603,7 @@ function applyLeaveFilters() {
     const year = Number(document.getElementById('leave-year-select').value);
     renderLeaveSummary(year, leaveAdminEmployees);
     renderLeaveRequestList(year);
+    renderLeavePromote();   // 사용촉진 탭을 보고 있을 때만 다시 그림 (js/leavejs/leave-promote.js)
 }
 
 // 신청 내역 정렬: key 'submitted'(제출일) / 'start'(휴가 시작일), dir -1 최신순(기본) / 1 오래된 순
@@ -623,8 +624,11 @@ function switchLeaveSubTab(tab) {
     rememberAdminView('leaveSubTab', tab);
     document.getElementById('lv-panel-list').style.display = tab === 'list' ? 'block' : 'none';
     document.getElementById('lv-panel-summary').style.display = tab === 'summary' ? 'block' : 'none';
+    document.getElementById('lv-panel-promote').style.display = tab === 'promote' ? 'block' : 'none';
     document.getElementById('lv-subtab-list').classList.toggle('on', tab === 'list');
     document.getElementById('lv-subtab-summary').classList.toggle('on', tab === 'summary');
+    document.getElementById('lv-subtab-promote').classList.toggle('on', tab === 'promote');
+    if (tab === 'promote') renderLeavePromote();   // js/leavejs/leave-promote.js
 }
 
 function resetLeaveFilters() {
