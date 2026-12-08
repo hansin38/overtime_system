@@ -307,3 +307,68 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .lvo-why { background: #fff5f5; color: #c92a2a; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; text-align: left; }
 .lvi-detail-head > .lvi-chip { flex: none; }
 .lvo-doc.print-paper { margin: 0 auto; }
+/* 고른 날: 날짜 + [전일][오전반차][오후반차] + ✕ */
+.lvo-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin: 22px 0 12px; }
+.lvo-pick { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border: 1px solid #a5d8ff; background: #f1f8ff; border-radius: 10px; }
+.lvo-pick.am, .lvo-pick.pm { border-color: #ffe066; background: #fffbea; }
+.lvo-pick b { font-size: 14px; color: #1864ab; min-width: 74px; cursor: pointer; }
+.lvo-pick.am b, .lvo-pick.pm b { color: #e67700; }
+.lvo-seg { display: flex; flex: 1; border: 1px solid #ced4da; border-radius: 8px; overflow: hidden; background: #fff; }
+.lvo-seg button { flex: 1; width: auto; margin: 0; padding: 6px 4px; border: 0; border-right: 1px solid #e9ecef; border-radius: 0; background: #fff; color: #868e96; font-size: 12.5px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+.lvo-seg button:last-child { border-right: 0; }
+.lvo-seg button:hover { background: #f1f3f5; color: #333; opacity: 1; }
+.lvo-seg button.on { background: #1c7ed6; color: #fff; }
+.lvo-pick.am .lvo-seg button.on, .lvo-pick.pm .lvo-seg button.on { background: #f59f00; }
+.lvo-pick i { font-style: normal; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; font-size: 12px; color: #adb5bd; cursor: pointer; flex: none; }
+.lvo-pick i:hover { background: #ffe3e3; color: #e03131; }
+/* 받는 사람 · 제목: 회색 머리 칸으로 본문과 구분 */
+.lvo-mail { box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.lvo-field { background: #f8f9fa; border-bottom: 1px solid #e9ecef; padding: 13px 22px; }
+.lvo-field + .lvo-mail-body { border-top: 2px solid #dee2e6; }
+.lvo-field span { width: auto; min-width: 64px; text-align: center; background: #fff; border: 1px solid #dee2e6; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: bold; color: #495057; }
+.lvo-field b { color: #212529; }
+/* 고른 날: 날짜 + [전일 ⇄] (누르면 오전반차 → 오후반차) + ✕ */
+.lvo-picks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.lvo-type { flex: 1; width: auto; margin: 0; padding: 7px 10px; border: 1px solid #1c7ed6; border-radius: 8px; background: #1c7ed6; color: #fff; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+.lvo-type small { opacity: .75; margin-left: 2px; }
+.lvo-type:hover { background: #1971c2; opacity: 1; }
+.lvo-pick.am .lvo-type, .lvo-pick.pm .lvo-type { background: #f59f00; border-color: #f59f00; }
+.lvo-pick.am .lvo-type:hover, .lvo-pick.pm .lvo-type:hover { background: #e67700; }
+.lvo-picks { margin-bottom: 6px; }
+.lvo-pick-hint { font-size: 12.5px; color: #868e96; margin: 0 0 12px 2px; }
+/* 고른 날 표 (인쇄물 계획서 모양) */
+.lvo-table { width: 100%; border-collapse: collapse; margin: 22px 0 6px; table-layout: fixed; font-size: 13.5px; }
+.lvo-table th, .lvo-table td { border: 1px solid #ced4da; padding: 8px 6px; text-align: center; vertical-align: middle; }
+.lvo-table th { background: #f1f3f5; font-weight: bold; color: #333; }
+.lvo-table .no { width: 44px; color: #868e96; }
+.lvo-table .tp { width: 118px; }
+.lvo-table .dy { width: 54px; }
+.lvo-table .rm { width: 34px; }
+.lvo-table td.rm.mid { border-right: 2px solid #868e96; }
+.lvo-table th.rm:nth-child(5) { border-right: 2px solid #868e96; }
+.lvo-table td.dt { cursor: pointer; }
+.lvo-table td.dt:hover { color: #1c7ed6; text-decoration: underline; }
+.lvo-table .lvo-type { width: 100%; padding: 5px 6px; font-size: 12.5px; }
+.lvo-table .lvo-type.am, .lvo-table .lvo-type.pm { background: #f59f00; border-color: #f59f00; }
+.lvo-table i { font-style: normal; display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; color: #adb5bd; cursor: pointer; font-size: 12px; }
+.lvo-table i:hover { background: #ffe3e3; color: #e03131; }
+.lvo-none-box { margin: 22px 0 12px; padding: 18px; text-align: center; color: #adb5bd; border: 1px dashed #dee2e6; border-radius: 8px; font-size: 13px; }
+/* 남은 일수를 다 고르면 나머지 날은 잠김 */
+.lvo-day.locked { opacity: .45; cursor: not-allowed; }
+.lvo-day.locked:hover { background: #fff; border-color: #e9ecef; }
+.lvo-notice { max-height: 0; overflow: hidden; opacity: 0; transition: all .2s; margin: 0; padding: 0 14px; background: #fff4e6; color: #d9480f; border-radius: 8px; font-size: 13.5px; font-weight: bold; text-align: center; }
+.lvo-notice.show { max-height: 60px; opacity: 1; padding: 10px 14px; margin-top: 14px; }
+.lvo-table td.empty { color: #ced4da; font-size: 12.5px; background: #fcfcfd; }
+.lvo-table tbody td { height: 46px; box-sizing: border-box; }
+/* 본문·달력 위아래 여백 넉넉하게 */
+.lvo-mail-body { padding: 34px 32px 30px; }
+.lvo-hint { margin: 0 0 28px; }
+.lvo-cal { margin: 0 auto 34px; padding: 24px 0 8px; border-top: 1px dashed #e9ecef; border-bottom: 1px dashed #e9ecef; }
+.lvo-cal .lvo-legend { margin: 16px 0 18px; }
+.lvo-table { margin-top: 0; }
+.lvo-pick-hint { margin-bottom: 18px; }
+.lvo-mail-body .sub { margin-top: 16px; }
+/* 보낸 계획서 진행 단계: ✓ 보냄 → 결재 대기 / 승인 완료 */
+.lvo-stage { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; }
+.lvo-stage .sent { font-size: 12px; font-weight: bold; color: #2b8a3e; }
+.lvo-stage .arrow { color: #ced4da; font-size: 12px; }

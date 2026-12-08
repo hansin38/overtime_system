@@ -6,7 +6,7 @@
 //  - 지정 통보서: [지정일로 연차 신청하기]
 // 📤 발신함: 내가 낸 모든 서류 - 연장근무일지 · 연차신청 · 연차 사용 계획서 (제출일 순 · 종류별 거르기 · 결재 상태)
 //  - 누르면 서류 양식 그대로 보기 · 수정·회수·결재 요청은 각 화면(연장근무 / 연차신청)에서
-//  - 새 메시지: 달력에서 날짜를 눌러 고름 (회사 추천일이 미리 골라져 있음 · 고른 날 칩을 누르면 전일→오전반차→오후반차)
+//  - 새 메시지: 달력에서 날짜를 눌러 고름 (회사 추천일이 미리 골라져 있음 · 고른 날마다 [전일] 버튼 - 누르면 오전반차 → 오후반차)
 //  - 보내면 그 날짜로 연차 신청(결재 대기)이 자동으로 만들어짐 (이어진 평일 한 건 · 반차는 하루씩 따로)
 // ==========================================
 
@@ -24,7 +24,6 @@ const db = firebase.firestore();
 
 const LVN_COL = 'leave_notices';
 const LVI_REASON = '연차 사용 계획 (사용촉진)';
-const HALF_CYCLE = { full: 'am', am: 'pm', pm: 'full' };
 let lviUser = null;
 let lviEmp = null;            // 내 사원 정보 (소속·직위)
 let lviNotices = [];          // [{ id, data }]
@@ -76,9 +75,6 @@ function lviRoute() {
     document.getElementById('side-inbox')?.classList.toggle('active', box === 'in');
     document.getElementById('side-outbox')?.classList.toggle('active', box === 'out');
     document.getElementById('lvi-title').innerHTML = box === 'out' ? '📤 발신함' : '📬 수신함';
-    document.getElementById('lvi-sub').innerText = box === 'out'
-        ? '내가 제출한 연장근무일지 · 연차신청 · 연차 사용 계획서와 결재 진행 상황이에요.'
-        : '회사가 보낸 연차 사용 촉구서·지정 통보서를 확인하는 곳이에요.';
     document.title = box === 'out' ? '발신함' : '수신함';
     const find = id => lviNotices.find(x => x.id === id);
     if (box === 'out' && p.get('compose') && find(p.get('compose'))) return lvoCompose(find(p.get('compose')));
@@ -113,8 +109,9 @@ function lviBody(html) { document.getElementById('lvi-body').innerHTML = html; w
 function lviState(d) {
     if (!d.readAt) return { cls: 'new', text: '새 문서' };
     if (!d.confirmedAt) return { cls: 'todo', text: '확인 전' };
-    if (lviIsNotice(d)) return d.plan ? { cls: 'done', text: '계획서 보냄' } : { cls: 'todo', text: '계획서 작성 필요' };
-    return d.applied ? { cls: 'done', text: '연차 신청함' } : { cls: 'done', text: '확인함' };
+    const sent = lviSent(d);
+    if (sent) { const st = lvoPlanStage(sent); return { cls: st.cls, text: `${d.plan ? '계획서' : '신청'} 보냄 · ${st.text}` }; }
+    return lviIsNotice(d) ? { cls: 'todo', text: '계획서 작성 필요' } : { cls: 'done', text: '확인함' };
 }
 
 function lviList() {
@@ -218,15 +215,33 @@ const lvoStatusText = st => st === '대기' || st === '재전송' ? '결재 대�
 const lvoDays = items => (items || []).reduce((a, x) => a + (x.type === 'full' ? 1 : 0.5), 0);
 
 // 발신함 한 줄 = 서류 하나 { type, at(제출 시각 ms), html }
+// 보낸 계획서의 진행 단계: 보냄 → 결재 대기 → 승인 완료 (만들어진 연차 신청들의 결재 상태로 판단)
+function lvoPlanStage(s) {
+    const sts = (s.requestIds || []).map(rid => { const r = lviRequests.find(x => x.id === rid); return r ? leaveDisplayStatus(r.data) : '삭제됨'; });
+    if (!sts.length) return { cls: 'gray', text: '보냄' };
+    if (sts.every(x => x === '승인')) return { cls: 'done', text: '승인 완료' };
+    if (sts.some(x => x === '반려' || x === '승인취소')) return { cls: 'bad', text: '반려 있음' };
+    if (sts.some(x => x === '작성' || x === '삭제됨')) return { cls: 'gray', text: '일부 회수' };
+    const ok = sts.filter(x => x === '승인').length;
+    return { cls: 'todo', text: ok ? `결재 중 (${ok}/${sts.length} 승인)` : '결재 대기' };
+}
+function lvoStageChip(s) {
+    const st = lvoPlanStage(s);
+    return `<span class="lvo-stage"><span class="sent">✓ 보냄</span><span class="arrow">→</span><span class="lvi-chip ${st.cls}">${st.text}</span></span>`;
+}
+
 function lvoRows() {
     const ms = t => t && t.toDate ? t.toDate().getTime() : 0;
     const rows = [];
+    // 사용 계획서로 만들어진 연차 신청은 계획서 한 줄 안에 묶어서 보여 줌 (따로 또 나오면 헷갈림)
+    const inPlan = new Set();
+    lviNotices.forEach(({ data: d }) => { const sd = lviSent(d); if (sd) (sd.requestIds || []).forEach(x => inPlan.add(x)); });
     lviOts.forEach(({ id, data: d }) => rows.push({ type: 'ot', at: ms(d.submittedAt), go: `{ box: 'out', ot: '${id}' }`, icon: '📝',
         title: d.title || '연장근무일지', sub: `연장근무일지 · ${Number(d.totalHours || 0).toFixed(1)}시간 · ${(d.detailLogs || []).length}건`, chip: lvoOtChip(d.status) }));
-    lviRequests.forEach(({ id, data: d }) => rows.push({ type: 'leave', at: ms(d.submittedAt), go: `{ box: 'out', leave: '${id}' }`, icon: '🏖️',
+    lviRequests.filter(({ id }) => !inPlan.has(id)).forEach(({ id, data: d }) => rows.push({ type: 'leave', at: ms(d.submittedAt), go: `{ box: 'out', leave: '${id}' }`, icon: '🏖️',
         title: `${leaveTypeLabel(d)} ${periodSummary(d)}`, sub: `연차신청 · ${formatDays(d.totalDays || 0)}일${d.promotionNotice ? ' · 📢 사용 계획으로 신청' : ''}`, chip: lvoStatusChip(leaveDisplayStatus(d)) }));
     lviNotices.forEach(({ id, data: d }) => { const s = lviSent(d); if (s) rows.push({ type: 'promo', at: ms(s.submittedAt), go: `{ box: 'out', view: '${id}' }`, icon: '📢',
-        title: d.plan ? '연차 사용 계획서' : '연차 신청 (회사 지정일)', sub: `사용촉진 · ${formatDays(lvoDays(s.items))}일 · 연차 신청 ${lvoReqSummary(s.requestIds)}`, chip: '<span class="lvi-chip done">보냄</span>' }); });
+        title: d.plan ? '연차 사용 계획서' : '연차 신청 (회사 지정일)', sub: `사용촉진 · ${lviMD(lviTs(s.submittedAt))} 보냄 · ${formatDays(lvoDays(s.items))}일 · 연차 신청 ${(s.requestIds || []).length}건 (${lvoReqSummary(s.requestIds)})`, chip: lvoStageChip(s) }); });
     return rows.sort((x, y) => y.at - x.at);
 }
 function lvoOtChip(st) {
@@ -305,13 +320,14 @@ function lvoView(n) {
         <div class="lvi-detail-head">
             <button class="lvi-btn" onclick="lviGo({ box: 'out' })">← 발신함</button>
             <div><b>${title}</b><small>${lviTsFull(s.submittedAt)} 보냄</small></div>
+            ${lvoStageChip(s)}
         </div>
         <div class="lvo-mail">
             <div class="lvo-field"><span>받는 사람</span><b>관리자</b></div>
             <div class="lvo-field"><span>제목</span><b>${title} (Re: ${lviEsc(d.title)})</b></div>
             <div class="lvo-mail-body">
                 <div class="lvo-chips">${(s.items || []).map(x => `<span class="lvo-chip ${x.type} readonly">${lviMD(x.date)}(${lviWD(x.date)}) ${x.type === 'full' ? '전일' : HALF_LABELS[x.type]}</span>`).join('')}</div>
-                <div class="lvo-sum">합계 <b>${formatDays(lvoDays(s.items))}일</b>${d.plan ? ` / 미사용 ${formatDays(d.days || 0)}일` : ''} · 비상연락처 ${lviEsc(s.contact || '-')}</div>
+                <div class="lvo-sum">합계 <b>${formatDays(lvoDays(s.items))}일</b>${d.plan ? ` / 미사용 ${formatDays(d.days || 0)}일` : ''}</div>
                 <div class="lvo-reqs">
                     <b>만들어진 연차 신청</b>
                     ${reqs.length ? reqs.map(r => `<div class="lvo-req"><span>${periodSummary(r.data)} · ${formatDays(r.data.totalDays || 0)}일</span>${lvoStatusChip(leaveDisplayStatus(r.data))}</div>`).join('') : '<div class="lvo-req"><span style="color:#999">신청이 삭제됐어요</span></div>'}
@@ -356,10 +372,10 @@ function lvoCompose(n) {
             <div class="lvo-field"><span>받는 사람</span><b>관리자</b></div>
             <div class="lvo-field"><span>제목</span><b>연차 사용 계획서 (Re: ${lviEsc(d.title)} ${lviMD(d.issueDate)})</b></div>
             <div class="lvo-mail-body">
-                <p class="lvo-hint">쓸 날을 달력에서 눌러 고르세요. ${d.recDates && d.recDates.length ? '<b>회사 추천일이 미리 골라져 있어요</b> - 원하는 날로 자유롭게 바꾸세요. ' : ''}고른 날 칩을 누르면 <b>전일 → 오전반차 → 오후반차</b>로 바뀌어요.</p>
+                <p class="lvo-hint">쓸 날을 달력에서 눌러 고르세요. ${d.recDates && d.recDates.length ? '<b>회사 추천일이 미리 골라져 있어요</b> - 원하는 날로 자유롭게 바꾸세요. ' : ''}</p>
                 <div id="lvo-cal"></div>
+                <div id="lvo-notice" class="lvo-notice"></div>
                 <div id="lvo-picked"></div>
-                <label class="lvi-contact">비상연락처 <input type="text" id="lvo-contact" placeholder="휴가 중 연락 가능한 번호 (없으면 -)" value="${lviEsc(lvoContact)}" oninput="lvoContact = this.value; lvoSaveDraft()"></label>
                 <p class="sub">보내면 이 날짜로 <b>연차 신청(결재 대기)</b>이 자동으로 만들어져요. 이어진 평일은 한 건으로 묶고, 반차는 하루씩 따로 신청돼요.</p>
             </div>
             <details class="lvo-quote"><summary>받은 문서 보기 · ${lviEsc(d.title)} (${lviMD(d.issueDate)})</summary>${lviPaperHtml(d, true)}</details>
@@ -384,16 +400,17 @@ function lvoRenderCal() {
         const ymd = `${y}-${pad2(m)}-${pad2(day)}`, wd = new Date(y, m - 1, day).getDay();
         const hol = holidays.includes(ymd), off = isOffDay(ymd);
         const out = ymd < min || ymd > max, isTaken = taken.has(ymd), sel = lvoSel[ymd];
-        const cls = ['lvo-day', wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : '', off ? 'off' : '', out ? 'out' : '', isTaken ? 'taken' : '', sel ? `sel ${sel}` : '', ymd === lviToday() ? 'today' : ''].filter(Boolean).join(' ');
+        const cls = ['lvo-day', wd === 0 || hol ? 'sun' : wd === 6 ? 'sat' : '', off ? 'off' : '', out ? 'out' : '',  isTaken ? 'taken' : '', sel ? `sel ${sel}` : '', ymd === lviToday() ? 'today' : ''].filter(Boolean).join(' ');
         const can = !off && !out && !isTaken;
-        const tip = isTaken ? '이미 신청한 날' : off ? (hol ? '공휴일' : '주말') : out ? '고를 수 없는 날' : sel ? '다시 누르면 빼기' : '눌러서 고르기';
-        cells += `<div class="${cls}" ${can ? `onclick="lvoToggle('${ymd}')"` : ''} title="${tip}"><span>${day}</span>${sel ? `<em>${sel === 'full' ? '연차' : sel === 'am' ? '오전' : '오후'}</em>` : isTaken ? '<em>신청함</em>' : ''}</div>`;
+        const locked = can && !sel && lvoSum() >= lvoNeed();
+        const tip = locked ? '남은 일수를 다 골랐어요' : isTaken ? '이미 신청한 날' : off ? (hol ? '공휴일' : '주말') : out ? '고를 수 없는 날' : sel ? '다시 누르면 빼기' : '눌러서 고르기';
+        cells += `<div class="${cls}${locked ? ' locked' : ''}" ${can ? `onclick="lvoToggle('${ymd}')"` : ''} title="${tip}"><span>${day}</span>${sel ? `<em>${sel === 'full' ? '연차' : sel === 'am' ? '오전' : '오후'}</em>` : isTaken ? '<em>신청함</em>' : ''}</div>`;
     }
     document.getElementById('lvo-cal').innerHTML = `
         <div class="lvo-cal">
             <div class="lvo-cal-head">
                 <button type="button" class="lvi-btn" onclick="lvoMove(-1)" ${canPrev ? '' : 'disabled'}>◀</button>
-                <b>${y}년 ${m}월</b>${selIn ? `<small>${selIn}일 고름</small>` : ''}
+                <b>${y}년 ${m}월</b><small>${formatDays(lvoSum())} / ${formatDays(lvoNeed())}일 고름</small>
                 <button type="button" class="lvi-btn" onclick="lvoMove(1)" ${canNext ? '' : 'disabled'}>▶</button>
             </div>
             <div class="lvo-week">${WEEKDAY_NAMES.map((w, i) => `<div class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}</div>
@@ -409,12 +426,51 @@ function lvoMove(k) {
     lvoMonth = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
     lvoRenderCal();
 }
-function lvoToggle(ymd) { if (lvoSel[ymd]) delete lvoSel[ymd]; else lvoSel[ymd] = 'full'; lvoSaveDraft(); lvoRenderCal(); }
-function lvoCycle(ymd) { lvoSel[ymd] = HALF_CYCLE[lvoSel[ymd]] || 'full'; lvoSaveDraft(); lvoRenderCal(); }
+// 남은 일수(미사용)까지만 고를 수 있음 · 0.5일 남으면 반차로 고름
+const lvoNeed = () => Number(lviOpen.data.days || 0);
+const lvoSum = () => lvoDays(lvoItems());
+function lvoToggle(ymd) {
+    if (lvoSel[ymd]) delete lvoSel[ymd];
+    else {
+        const left = lvoNeed() - lvoSum();
+        if (left <= 0) { lvoNotice(`남은 ${formatDays(lvoNeed())}일을 다 골랐어요. 다른 날로 바꾸려면 고른 날을 먼저 빼 주세요.`); return; }
+        lvoSel[ymd] = left >= 1 ? 'full' : 'am';
+        if (left < 1) lvoNotice('0.5일 남아서 오전반차로 골랐어요.');
+    }
+    lvoSaveDraft(); lvoRenderCal();
+}
+function lvoNotice(msg) {
+    const el = document.getElementById('lvo-notice');
+    if (!el) return;
+    el.textContent = '⚠️ ' + msg; el.classList.add('show');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200);
+}
+const HALF_CYCLE = { full: 'am', am: 'pm', pm: 'full' };
+function lvoCycle(ymd) {
+    let next = HALF_CYCLE[lvoSel[ymd]] || 'full';
+    // 오후반차 → 전일로 바꾸면 0.5일 늘어나는데 남은 일수를 넘으면 오전반차로 돌아감
+    if (next === 'full' && lvoSum() + 0.5 > lvoNeed()) { next = 'am'; lvoNotice('남은 일수를 넘어서 전일로는 바꿀 수 없어요.'); }
+    lvoSel[ymd] = next; lvoSaveDraft(); lvoRenderCal();
+}
 function lvoRemove(ymd) { delete lvoSel[ymd]; lvoSaveDraft(); lvoRenderCal(); }
 function lvoGoMonth(ymd) { lvoMonth = ymd.slice(0, 7); lvoRenderCal(); }
 
 function lvoItems() { return Object.keys(lvoSel).sort().map(date => ({ date, type: lvoSel[date] })); }
+
+// 고른 날 표 (인쇄물 계획서처럼 한 줄에 두 날씩: 번호 · 사용 예정일 · 구분 · 일수)
+function lvoPickTable(items) {
+    // 칸 수는 미사용 일수만큼 고정 (4일이면 2줄, 10일이면 5줄) · 빈 칸은 '달력에서 고르세요'
+    const slots = Math.max(Math.ceil(lvoNeed()), items.length, 1);
+    const cell = (x, i) => x ? `<td class="no">${i + 1}</td>
+        <td class="dt" onclick="lvoGoMonth('${x.date}')" title="달력에서 보기">${x.date.slice(0, 4)}년 ${Number(x.date.slice(5, 7))}월 ${Number(x.date.slice(8, 10))}일 (${lviWD(x.date)})</td>
+        <td class="tp"><button type="button" class="lvo-type ${x.type}" onclick="lvoCycle('${x.date}')" title="누를 때마다 전일 → 오전반차 → 오후반차">${x.type === 'full' ? '전일' : HALF_LABELS[x.type]} <small>⇄</small></button></td>
+        <td class="dy">${x.type === 'full' ? '1' : '0.5'}일</td>
+        <td class="rm"><i onclick="lvoRemove('${x.date}')" title="빼기">✕</i></td>` : (i < slots ? `<td class="no">${i + 1}</td><td class="empty" colspan="3">달력에서 날짜를 고르세요</td><td class="rm"></td>` : '<td class="no"></td><td colspan="3"></td><td class="rm"></td>');
+    const rows = [];
+    for (let i = 0; i < slots; i += 2) rows.push(`<tr>${cell(items[i], i).replace('class="rm"', 'class="rm mid"')}${cell(items[i + 1], i + 1)}</tr>`);
+    const th = '<th class="no">번호</th><th>사용 예정일</th><th class="tp">구분</th><th class="dy">일수</th><th class="rm"></th>';
+    return `<table class="lvo-table"><thead><tr>${th}${th}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
 
 function lvoRenderPicked() {
     const d = lviOpen.data;
@@ -424,9 +480,8 @@ function lvoRenderPicked() {
         : sum < need ? `<span class="warn">모자란 ${formatDays(need - sum)}일은 회사가 날짜를 정해 통보해요</span>`
         : `<span class="ok">✓ 남은 일수를 다 채웠어요</span>`;
     document.getElementById('lvo-picked').innerHTML = `
-        <div class="lvo-chips">${items.length ? items.map(x => `<span class="lvo-chip ${x.type} ${x.date.startsWith(lvoMonth) ? '' : 'other'}" onclick="lvoCycle('${x.date}')" ondblclick="lvoGoMonth('${x.date}')" title="눌러서 전일 → 오전반차 → 오후반차">
-            ${lviMD(x.date)}(${lviWD(x.date)}) ${x.type === 'full' ? '전일' : HALF_LABELS[x.type]}<i onclick="event.stopPropagation(); lvoRemove('${x.date}')" title="빼기">✕</i></span>`).join('')
-            : '<span class="lvo-none">아직 고른 날이 없어요</span>'}</div>
+        ${lvoPickTable(items)}
+        ${items.length ? '<p class="lvo-pick-hint">💡 반차는 고른 날의 <b>[전일]</b> 버튼을 누르면 <b>오전반차 → 오후반차</b>로 바뀌어요.</p>' : ''}
         <div class="lvo-sum">합계 <b>${formatDays(sum)}일</b> / 미사용 ${formatDays(need)}일　${msg}</div>`;
 }
 
@@ -443,12 +498,10 @@ function sendInboxPlan() {
     if (!items.length) { alert('쓸 날을 달력에서 하나 이상 골라 주세요.'); return; }
     const sum = lvoDays(items), need = Number(d.days || 0);
     if (sum > need) { alert(`미사용 일수(${formatDays(need)}일)보다 많아요. 날짜를 줄여 주세요.`); return; }
-    const contact = (document.getElementById('lvo-contact')?.value || '').trim();
-    if (!contact) { alert('비상연락처를 입력해 주세요. (없으면 - 입력)'); document.getElementById('lvo-contact').focus(); return; }
     const groups = lviGroup(items);
     if (!confirm(`사용 계획서를 보낼까요?\n\n${formatDays(sum)}일 · 연차 신청 ${groups.length}건이 결재 대기로 만들어져요.${sum < need ? `\n모자란 ${formatDays(need - sum)}일은 회사가 날짜를 정해 통보해요.` : ''}`)) return;
     const id = lviOpen.id;
-    lviCreateRequests(items, 'plan', { contact }).then(ids => {
+    lviCreateRequests(items, 'plan', { contact: '-' }).then(ids => {
         localStorage.removeItem('lvo_draft_' + id);
         alert(`보냈어요. 연차 신청 ${ids.length}건이 만들어졌어요.\n결재는 🏖️ 연차신청 화면 [제출내역조회]에서 평소처럼 요청해 주세요.`);
         return lviLoad().then(() => lviGo({ box: 'out', view: id }, true));
@@ -507,11 +560,9 @@ function applyDesignatedDates() {
     const items = (d.dates || []).filter(x => !taken.has(x.date)).map(x => ({ date: x.date, type: x.half ? 'am' : 'full' }));
     const skipped = (d.dates || []).length - items.length;
     if (!items.length) { alert('지정일이 모두 이미 신청돼 있어요.'); return; }
-    const contact = prompt('휴가 중 연락 가능한 번호를 적어 주세요. (없으면 -)', '-');
-    if (contact === null) return;
     if (!confirm(`지정일 ${items.length}일로 연차 신청을 만들까요?${skipped ? `\n(이미 신청한 ${skipped}일은 빼요)` : ''}`)) return;
     const id = lviOpen.id;
-    lviCreateRequests(items, 'applied', { contact: contact.trim() || '-' }).then(ids => {
+    lviCreateRequests(items, 'applied', { contact: '-' }).then(ids => {
         alert(`연차 신청 ${ids.length}건이 만들어졌어요.\n결재는 🏖️ 연차신청 화면 [제출내역조회]에서 요청해 주세요.`);
         return lviLoad().then(() => lviGo({ box: 'out', view: id }, true));
     }).catch(err => alert('신청하지 못했어요: ' + err.message));
