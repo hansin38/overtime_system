@@ -235,3 +235,75 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .lvi-contact { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: bold; margin: 10px 0 0; }
 .lvi-contact input { flex: 1; margin: 0; height: 38px; }
 @media (max-width: 760px) { .lvi-plan-row { grid-template-columns: 24px 1fr 1fr 32px; } .lvi-plan-row .wd { display: none; } .lvi-plan-row .err { grid-column: 2 / -1; } .lvi-item { grid-template-columns: 36px 1fr; } }
+
+/* 📤 발신함 · ✉️ 새 메시지(메일 쓰기) · 달력 */
+.lvo-section { font-size: 13px; font-weight: bold; color: #868e96; margin: 22px 2px 10px; text-align: left; }
+.lvo-section:first-child { margin-top: 0; }
+.lvi-empty.small { padding: 30px; }
+.lvo-mail { border: 1px solid #dee2e6; border-radius: 10px; background: #fff; overflow: hidden; text-align: left; }
+.lvo-field { display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-bottom: 1px solid #f1f3f5; font-size: 14.5px; }
+.lvo-field span { width: 70px; color: #868e96; font-size: 13px; flex: none; }
+.lvo-mail-body { padding: 22px; }
+.lvo-hint { font-size: 13.5px; color: #555; margin: 0 0 16px; line-height: 1.7; }
+.lvo-cal { max-width: 560px; margin: 0 auto; }
+.lvo-cal-head { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 12px; }
+.lvo-cal-head b { font-size: 18px; min-width: 120px; text-align: center; }
+.lvo-cal-head small { color: #1c7ed6; font-weight: bold; font-size: 12.5px; margin-left: -10px; }
+.lvo-cal-head .lvi-btn:disabled { opacity: .3; cursor: default; }
+.lvo-week, .lvo-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.lvo-week div { text-align: center; font-size: 12.5px; font-weight: bold; color: #868e96; padding-bottom: 4px; }
+.lvo-week .sun, .lvo-day.sun span { color: #e03131; }
+.lvo-week .sat, .lvo-day.sat span { color: #1c7ed6; }
+.lvo-day { height: 58px; border-radius: 10px; border: 1px solid #e9ecef; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; background: #fff; user-select: none; transition: background .1s; }
+.lvo-day span { font-size: 15px; font-weight: bold; color: #333; }
+.lvo-day em { font-style: normal; font-size: 11px; font-weight: bold; }
+.lvo-day:hover { background: #e7f5ff; border-color: #a5d8ff; }
+.lvo-day.empty { border: 0; background: none; cursor: default; }
+.lvo-day.off, .lvo-day.out { background: #f8f9fa; border-color: #f1f3f5; cursor: default; }
+.lvo-day.off span, .lvo-day.out span { opacity: .45; }
+.lvo-day.out:hover, .lvo-day.off:hover { background: #f8f9fa; border-color: #f1f3f5; }
+.lvo-day.taken { background: #f1f3f5; cursor: default; } .lvo-day.taken em { color: #868e96; }
+.lvo-day.today { box-shadow: inset 0 0 0 2px #ffd43b; }
+.lvo-day.sel { background: #1c7ed6; border-color: #1c7ed6; }
+.lvo-day.sel span, .lvo-day.sel em { color: #fff !important; opacity: 1; }
+.lvo-day.sel.am, .lvo-day.sel.pm { background: linear-gradient(135deg, #1c7ed6 50%, #a5d8ff 50%); }
+.lvo-day.sel:hover { background: #1971c2; }
+.lvo-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #868e96; margin-top: 12px; }
+.lvo-legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-left: 8px; }
+.lvo-legend .sw.sel { background: #1c7ed6; } .lvo-legend .sw.half { background: linear-gradient(135deg, #1c7ed6 50%, #a5d8ff 50%); } .lvo-legend .sw.taken { background: #dee2e6; }
+.lvo-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 12px; }
+.lvo-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 18px; background: #e7f5ff; color: #1864ab; font-size: 13.5px; font-weight: bold; cursor: pointer; border: 1px solid #a5d8ff; }
+.lvo-chip.am, .lvo-chip.pm { background: #fff9db; color: #e67700; border-color: #ffe066; }
+.lvo-chip.other { opacity: .7; }
+.lvo-chip.readonly { cursor: default; padding-right: 14px; }
+.lvo-chip i { font-style: normal; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; font-size: 11px; color: #868e96; background: rgba(255,255,255,.7); }
+.lvo-chip i:hover { background: #ffe3e3; color: #e03131; }
+.lvo-none { color: #adb5bd; font-size: 13px; }
+.lvo-sum { padding: 12px 14px; background: #f8f9fa; border-radius: 8px; font-size: 14px; }
+.lvo-sum .ok { color: #2b8a3e; font-weight: bold; } .lvo-sum .warn { color: #e67700; } .lvo-sum .bad { color: #e03131; font-weight: bold; }
+.lvo-mail-body .lvi-contact { margin-top: 14px; }
+.lvo-mail-body .sub { font-size: 12.5px; color: #777; margin: 12px 0 0; }
+.lvo-reqs { margin-top: 18px; }
+.lvo-reqs > b { font-size: 14px; display: block; margin-bottom: 8px; }
+.lvo-req { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border: 1px solid #e9ecef; border-radius: 8px; margin-bottom: 6px; font-size: 13.5px; }
+.lvi-chip.bad { background: #fff5f5; color: #e03131; }
+.lvo-quote { border-top: 1px solid #f1f3f5; padding: 14px 22px; }
+.lvo-quote summary { cursor: pointer; font-size: 13px; color: #868e96; }
+.lvo-quote .lvi-paper { margin-top: 12px; }
+.lvi-paper.small iframe { transform-origin: top center; }
+@media (max-width: 760px) { .lvo-day { height: 46px; } .lvo-field { padding: 12px 14px; } .lvo-mail-body { padding: 14px; } }
+/* 📤 발신함: 제출한 서류 전체 (거르기 칩 · 서류 보기) */
+.lvo-filter-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lvo-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.lvo-filters button { width: auto; margin: 0; padding: 6px 14px; border: 1px solid #dee2e6; border-radius: 16px; background: #fff; color: #555; font-size: 13px; font-weight: bold; cursor: pointer; }
+.lvo-filters button:hover { background: #f1f3f5; opacity: 1; }
+.lvo-filters button.on { background: #343a40; border-color: #343a40; color: #fff; }
+.lvo-filters small { font-weight: normal; opacity: .7; margin-left: 2px; }
+.lvi-chip.gray { background: #f1f3f5; color: #868e96; }
+.lvo-doc { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 36px 40px; }
+.lvo-go { text-align: right; margin-top: 14px; font-size: 14px; }
+.lvo-go a { color: #1c7ed6; font-weight: bold; text-decoration: none; }
+.lvo-go a:hover { text-decoration: underline; }
+.lvo-why { background: #fff5f5; color: #c92a2a; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; text-align: left; }
+.lvi-detail-head > .lvi-chip { flex: none; }
+.lvo-doc.print-paper { margin: 0 auto; }
