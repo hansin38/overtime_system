@@ -150,7 +150,7 @@ function lvpStatus(row, rec) {
     if (row.remain <= 0 && !n1.date) { s.none = true; return s; }
     // 1차 촉구
     const onl = x => x.online.confirmed ? '확인함' : x.online.read ? '열람 · 확인 전' : '안 읽음';
-    if (n1.date) s.n1 = n1.online ? { cls: n1.signed ? 'ok' : 'warn', text: `${lvpMD(n1.date)} 보냄 · ${onl(n1)}` } : { cls: n1.signed ? 'ok' : 'warn', text: `${lvpMD(n1.date)} 전달${n1.signed ? ' · 서명' : ' · 서명 전'}` };
+    if (n1.date) s.n1 = n1.online ? { cls: n1.signed ? 'ok' : 'warn', text: `📨 ${lvpMD(n1.date)} 보냄 · ${onl(n1)}` } : { cls: n1.signed ? 'ok' : 'warn', text: `🖨 ${lvpMD(n1.date)} 인쇄 전달${n1.signed ? ' · 서명' : ' · 서명 전'}` };
     else if (t > sch.n1End) s.n1 = { cls: 'bad', text: `기한 지남 (${lvpMD(sch.n1End)})` };
     else if (t >= sch.n1Start) s.n1 = { cls: 'now', text: `지금 전달 (~${lvpMD(sch.n1End)})` };
     else s.n1 = { cls: 'wait', text: `${lvpMD(sch.n1Start)}~${lvpMD(sch.n1End)}` };
@@ -161,7 +161,7 @@ function lvpStatus(row, rec) {
     else s.plan = { cls: 'now', text: `기다리는 중 (~${lvpMD(planDue)})` };
     // 2차 지정 통보 (계획이 남은 일수를 다 채우면 필요 없음)
     const needN2 = n1.date && (plan.date ? planDays < n1Days : t > planDue);
-    if (n2.date) s.n2 = n2.online ? { cls: n2.signed ? 'ok' : 'warn', text: `${lvpMD(n2.date)} 보냄 · ${onl(n2)}` } : { cls: n2.signed ? 'ok' : 'warn', text: `${lvpMD(n2.date)} 통보${n2.signed ? ' · 서명' : ' · 서명 전'}` };
+    if (n2.date) s.n2 = n2.online ? { cls: n2.signed ? 'ok' : 'warn', text: `📨 ${lvpMD(n2.date)} 보냄 · ${onl(n2)}` } : { cls: n2.signed ? 'ok' : 'warn', text: `🖨 ${lvpMD(n2.date)} 인쇄 통보${n2.signed ? ' · 서명' : ' · 서명 전'}` };
     else if (plan.date && !needN2) s.n2 = { cls: 'off', text: '필요 없음' };
     else if (!needN2) s.n2 = { cls: 'off', text: `-` };
     else if (t > sch.n2Due) s.n2 = { cls: 'bad', text: `기한 지남 (${lvpMD(sch.n2Due)})` };
@@ -774,7 +774,7 @@ function printLeavePromoteBulk(kind, step) {
         <div class="lvp-bulk-list">${rows.map((r, i) => {
             const n1 = (lvpRecords[lvpDocId(year, kind, r.emp)] || {}).n1 || {};
             const sent = lvpNotices[lvnId(year, kind, 'n1', r.emp)];
-            const st = sent ? (sent.plan ? '📝 계획 제출함' : sent.confirmedAt ? '✅ 확인함' : sent.readAt ? '👀 열람함' : '📨 보냄') : n1.date ? `🖨 ${lvpMD(n1.date)} 전달` : '아직 안 보냄';
+            const st = sent ? (sent.plan ? '📝 계획 제출함' : sent.confirmedAt ? '✅ 확인함' : sent.readAt ? '👀 열람함' : '📨 보냄') : n1.date ? `🖨 ${lvpMD(n1.date)} 인쇄 전달 (수신함엔 없음)` : '아직 안 보냄';
             return `<label class="lvp-bulk-item ${sent || n1.date ? 'sent' : ''}">
                 <input type="checkbox" class="lvp-bulk-chk" value="${i}" ${sent || n1.date ? '' : 'checked'} onchange="lvpBulkCount()">
                 <span class="nm"><b>${lvpEsc(r.emp.name)}</b> <small>${lvpEsc([r.emp.department, r.emp.position].filter(Boolean).join(' · '))}</small></span>
