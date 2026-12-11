@@ -49,7 +49,7 @@ function loadPayrollData() {
     ]).then(([empSnap, profSnap, recSnap, otSnap, leaveSnap, setDoc, expSnap]) => {
         P.employees = empSnap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
-        fillDeptOptions(document.getElementById('pay-dept'), P.employees, '전체 부서');   // 👥 직원 관리의 부서 (admin.js)
+        fillDeptOptions(document.getElementById('pay-dept'), P.employees, '전체 부서');   // 👥 직원 관리의 부서 (js/admin/admin-ot.js)
         P.profiles = {};
         profSnap.forEach(d => { P.profiles[d.id] = d.data(); });
         // 예전에 저장된 기록도 지금 합계 규칙(실지급액 10원 반올림 등)으로 다시 계산

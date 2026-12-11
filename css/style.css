@@ -432,7 +432,7 @@ th { background-color: #f1f3f5; }
     .ot-sheet:not(.ot-a4) { padding: 25mm 12mm 0 12mm; box-sizing: border-box; }
 }
 
-/* 🖨️ 인쇄용 A4 틀 (js/ot-sheet.js printOvertimeSheetA4) - 급여 관리 경비명세서와 같은 폭(700px)·여백·로고 비율
+/* 🖨️ 인쇄용 A4 틀 (js/shared/ot-sheet.js printOvertimeSheetA4) - 급여 관리 경비명세서와 같은 폭(700px)·여백·로고 비율
    한 장이면 확인 문구·성명은 종이 아래쪽 / 내역이 길면 축소하지 않고 2페이지로 넘김 (표 머리는 다음 장에도 다시 나옴) */
 .ot-sheet.ot-a4 {
     --ot-gap: 22px;

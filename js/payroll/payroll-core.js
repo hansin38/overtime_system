@@ -285,7 +285,7 @@ function applyExpenseBasisDefaults(profiles, employees) {
     return Promise.all(jobs).catch(err => console.error("경비 시급 기준 설정 실패:", err));
 }
 
-// ★ 경비(초과근무수당) 시급 - 하나의 계산: 급여 관리와 연장근로 결재 화면(js/admin.js)이 함께 씀
+// ★ 경비(초과근무수당) 시급 - 하나의 계산: 급여 관리와 연장근로 결재 화면(js/admin/admin-ot.js)이 함께 씀
 //   profile = payroll_profiles 문서, ym 을 주면 그 달 급여조건(연봉 인상 이력) 기준
 //   연봉형: 통상시급(기본) 또는 연봉÷12÷209(사원 정보에서 월급÷209 선택) · 고정 금액형: 월급÷209
 //   급여조건 미등록: 예전 통상시급 → 10,000원
@@ -347,7 +347,7 @@ function syncMonthExpenses() {
     return Promise.all(jobs).catch(err => console.error("경비명세서 정리 실패:", err));
 }
 
-// 연장근로 결재 탭에서 [승인]을 누른 직후 호출 (js/admin.js) - 그 사원·그 달 경비명세서를 만들거나 다시 계산
+// 연장근로 결재 탭에서 [승인]을 누른 직후 호출 (js/admin/admin-ot.js) - 그 사원·그 달 경비명세서를 만들거나 다시 계산
 function onOvertimeApproved(requestId) {
     return db.collection("overtime_requests").doc(requestId).get().then(reqDoc => {
         const req = reqDoc.data();

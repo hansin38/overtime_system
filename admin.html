@@ -6,6 +6,10 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/leave-style.css">
     <link rel="stylesheet" href="css/payroll.css">
+    <link rel="stylesheet" href="css/admin-leave.css">
+    <link rel="stylesheet" href="css/staff.css">
+    <link rel="stylesheet" href="css/assoc.css">
+    <link rel="stylesheet" href="css/hr.css">
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
@@ -165,7 +169,7 @@
                 <button type="button" id="lv-subtab-promote" onclick="switchLeaveSubTab('promote')">📢 사용촉진</button>
             </div>
 
-            <!-- 📢 연차 사용촉진 (근로기준법 제61조 · js/leavejs/leave-promote.js) -->
+            <!-- 📢 연차 사용촉진 (근로기준법 제61조 · js/leave/leave-promote.js) -->
             <div id="lv-panel-promote" style="display: none;"><div id="lvp-body"></div></div>
 
             <div id="lv-panel-summary" style="display: none;">
@@ -275,7 +279,7 @@
             <div class="staff-foot">줄을 누르면 사원 정보 수정 창이 열려요 · 이름·전화번호는 연장근로·연차 로그인과 연결돼 있어 수정할 수 없어요 · 퇴사자는 삭제 대신 퇴사일을 입력해 주세요</div>
         </div>
 
-        <!-- 👤 직원정보 관리 (직원명단 「1기본정보」 · 관리자 조회 전용 - js/hr-admin.js) -->
+        <!-- 👤 직원정보 관리 (직원명단 「1기본정보」 · 관리자 조회 전용 - js/hr/hr-table.js) -->
         <div id="hrinfo-admin-section" style="display: none;">
             <h2 class="admin-page-title">👤 직원정보 관리</h2>
             <div id="hr-info-chips"></div>
@@ -295,7 +299,7 @@
             <div class="staff-foot">직원명단 엑셀의 「1기본정보」를 그대로 보여줘요 · 칸 머리를 누르면 정렬 · 위 버튼으로 부서·직급별 보기 · 줄을 누르면 수정 창에서 바로 고쳐요(고칠 때마다 변경 기록이 남아요) · 🔒 관리자만 볼 수 있고 전화·이메일·주소는 [개인정보 보기]를 눌러야 보여요 · 주민번호는 저장하지 않고 생년월일만 보관해요</div>
         </div>
 
-        <!-- 📚 직원경력 관리 (직원명단 「2경력,학력」 · 관리자 조회 전용 - js/hr-admin.js) -->
+        <!-- 📚 직원경력 관리 (직원명단 「2경력,학력」 · 관리자 조회 전용 - js/hr/hr-table.js) -->
         <div id="hrcareer-admin-section" style="display: none;">
             <h2 class="admin-page-title">📚 직원경력 관리</h2>
             <div id="hr-career-chips"></div>
@@ -331,7 +335,7 @@
             <div class="staff-foot">사인이 필요한 사람만 명단에 있어요 (직원명단 엑셀의 「3싸인」 시트) · 빈칸을 누르면 사인 그림(PNG · JPG)을 올릴 수 있어요 · 사인을 누르면 다른 그림으로 바꿔요 · 사인이 필요 없는 사람은 [빼기] · 🔒 관리자만 볼 수 있어요</div>
         </div>
 
-        <!-- 🏛 협회 관리 (기술자 협회 가입·교육 현황 · 전 직원 대상, 사원정보와 별도 명단 - js/assoc-admin.js) -->
+        <!-- 🏛 협회 관리 (기술자 협회 가입·교육 현황 · 전 직원 대상, 사원정보와 별도 명단 - js/assoc/*) -->
         <div id="assoc-admin-section" style="display: none;">
             <h2 class="admin-page-title">🏛 협회 관리</h2>
             <div id="assoc-migrate" style="display: none;"></div>
@@ -593,7 +597,7 @@
         </div>
     </div>
 
-    <!-- 🏖️ [이전 연차 내역 올리기] 검수표 확인 후 문제없는 줄만 '승인'으로 등록 (js/leavejs/leave-admin.js) -->
+    <!-- 🏖️ [이전 연차 내역 올리기] 검수표 확인 후 문제없는 줄만 '승인'으로 등록 (js/leave/leave-import.js) -->
     <div id="lvimp-modal" class="pay-modal-bg" onclick="if (event.target === this) closeLeaveImport()">
         <div class="pay-modal wide">
             <div class="mh"><b>📤 이전 연차 내역 올리기</b><button class="pay-btn ghost" onclick="closeLeaveImport()">✕</button></div>
@@ -622,7 +626,7 @@
         </div>
     </div>
 
-    <!-- 📢 [연차 사용촉진 기록] 단계별 전달일·서명·날짜 → 저장 / 촉구서·통보서 인쇄 (js/leavejs/leave-promote.js) -->
+    <!-- 📢 [연차 사용촉진 기록] 단계별 전달일·서명·날짜 → 저장 / 촉구서·통보서 인쇄 (js/leave/leave-promote.js) -->
     <div id="lvp-modal" class="pay-modal-bg" onclick="if (event.target === this) closeLeavePromote()">
         <div class="pay-modal wide">
             <div class="mh"><b>📢 연차 사용촉진 기록</b><button class="pay-btn ghost" onclick="closeLeavePromote()">✕</button></div>
@@ -745,7 +749,7 @@
             <h3>상세 내역</h3>
             <!-- 💰 고정OT 사용/한도 및 초과수당 계산 요약 -->
             <div id="modal-summary" style="text-align: left; background: var(--gray-color); border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; margin-bottom: 15px; font-size: 14px;"></div>
-            <!-- 직원 화면 제출내역조회와 같은 '연장근로 신청 확인서' (사유 포함, js/ot-sheet.js) -->
+            <!-- 직원 화면 제출내역조회와 같은 '연장근로 신청 확인서' (사유 포함, js/shared/ot-sheet.js) -->
             <div class="print-paper" style="width: 100%; box-sizing: border-box; margin: 0 auto;">
                 <div id="modal-sheet"></div>
             </div>
@@ -764,22 +768,34 @@
         </div>
     </div>
 
-    <script src="js/ot-rules.js"></script>
-    <script src="js/ot-sheet.js"></script>
-    <script src="js/leavejs/leave-common.js"></script>
-    <script src="js/admin.js"></script>
-    <script src="js/leavejs/leave-admin.js"></script>
-    <script src="js/leavejs/leave-promote.js"></script>
-    <!-- 💵 급여 관리: 이 순서대로 (① 공통·계산식 → ② 화면 틀·이번 달 → ③ 사원 정보 → ④ 급여대장·검수 → ⑤ 명세서·메일) -->
-    <script src="js/payroll-core.js"></script>
-    <script src="js/payroll-month.js"></script>
-    <script src="js/payroll-employee.js"></script>
-    <script src="js/payroll-import.js"></script>
-    <script src="js/payroll-slip.js"></script>
-    <script src="js/staff-admin.js"></script>
-    <script src="js/assoc-admin.js"></script>
-    <script src="js/hr-admin.js"></script>
-    <script src="js/hr-sign-parse.js"></script>
-    <script src="js/hr-sign.js"></script>
+    <script src="js/shared/ot-rules.js"></script>
+    <script src="js/shared/ot-sheet.js"></script>
+    <script src="js/leave/leave-common.js"></script>
+    <script src="js/admin/admin-core.js"></script>
+    <script src="js/admin/admin-ot.js"></script>
+    <script src="js/leave/leave-admin-list.js"></script>
+    <script src="js/leave/leave-import.js"></script>
+    <script src="js/leave/leave-promote.js"></script>
+    <script src="js/leave/leave-promote-print.js"></script>
+    <!-- 💵 급여 관리: 이 순서대로 (① 공통·계산식 → ② 화면 틀·이번 달 → ③ 사원 정보·엑셀 → ④ 급여대장·검수 → ⑤ 명세서·메일) -->
+    <script src="js/payroll/payroll-core.js"></script>
+    <script src="js/payroll/payroll-month.js"></script>
+    <script src="js/payroll/payroll-employee.js"></script>
+    <script src="js/payroll/payroll-empxl.js"></script>
+    <script src="js/payroll/payroll-empxl-template.js"></script>
+    <script src="js/payroll/payroll-import.js"></script>
+    <script src="js/payroll/payroll-slip.js"></script>
+    <script src="js/admin/staff-admin.js"></script>
+    <script src="js/assoc/assoc-core.js"></script>
+    <script src="js/assoc/assoc-list.js"></script>
+    <script src="js/assoc/assoc-apply.js"></script>
+    <script src="js/assoc/assoc-by-assoc.js"></script>
+    <script src="js/assoc/assoc-modal.js"></script>
+    <script src="js/assoc/assoc-import.js"></script>
+    <script src="js/hr/hr-table.js"></script>
+    <script src="js/hr/hr-modal.js"></script>
+    <script src="js/hr/hr-import.js"></script>
+    <script src="js/hr/hr-sign-parse.js"></script>
+    <script src="js/hr/hr-sign.js"></script>
 </body>
 </html>

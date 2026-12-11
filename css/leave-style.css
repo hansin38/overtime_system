@@ -190,7 +190,7 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 /* 제출내역조회에서 클릭한 행 강조 */
 .leave-row-selected td { background: #eef5ff; }
 
-/* 📬 수신함 (leave/leave-inbox.html · js/leavejs/leave-inbox.js) */
+/* 📬 수신함 (leave/leave-inbox.html · js/leave/leave-inbox.js) */
 .inbox-badge:not(:empty) { display: inline-block; background: #fa5252; color: #fff; font-size: 11px; min-width: 18px; height: 18px; line-height: 18px; border-radius: 9px; padding: 0 5px; text-align: center; margin-left: 3px; box-sizing: border-box; }
 .lvi-empty { padding: 60px 20px; text-align: center; color: #999; background: #fafafa; border: 1px dashed #dee2e6; border-radius: 10px; }
 .lvi-item { display: grid; grid-template-columns: 44px 1fr auto auto; align-items: center; gap: 16px; padding: 18px 20px; border: 1px solid #e3e6ea; border-radius: 10px; margin-bottom: 10px; cursor: pointer; background: #fff; text-align: left; }

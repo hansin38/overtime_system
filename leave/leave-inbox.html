@@ -22,7 +22,7 @@
         <div id="side-outbox" class="side-nav-item" onclick="lviGo({ box: 'out' })">📤 발신함</div>
     </nav>
 
-    <!-- 📬 수신함: 회사가 보낸 연차 사용 촉구서·지정 통보서 (js/leavejs/leave-inbox.js) -->
+    <!-- 📬 수신함: 회사가 보낸 연차 사용 촉구서·지정 통보서 (js/leave/leave-inbox.js) -->
     <div id="main-system" class="container">
         <div class="top-nav" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dee2e6; padding-bottom: 10px; margin-bottom: 25px;">
             <div></div>
@@ -36,13 +36,13 @@
             <h2 id="lvi-title" style="margin: 0;">📬 수신함</h2>
         </div>
 
-        <!-- 목록 · 문서 보기 · 새 메시지 (js/leavejs/leave-inbox.js) -->
+        <!-- 목록 · 문서 보기 · 새 메시지 (js/leave/leave-inbox.js) -->
         <div id="lvi-body"></div>
     </div>
 
-    <script src="../js/ot-rules.js"></script> <!-- 공휴일 목록(holidays) 공용 -->
-    <script src="../js/ot-sheet.js"></script> <!-- 연장근무일지 양식 (발신함 보기) -->
-    <script src="../js/leavejs/leave-common.js"></script>
-    <script src="../js/leavejs/leave-inbox.js"></script>
+    <script src="../js/shared/ot-rules.js"></script> <!-- 공휴일 목록(holidays) 공용 -->
+    <script src="../js/shared/ot-sheet.js"></script> <!-- 연장근무일지 양식 (발신함 보기) -->
+    <script src="../js/leave/leave-common.js"></script>
+    <script src="../js/leave/leave-inbox.js"></script>
 </body>
 </html>

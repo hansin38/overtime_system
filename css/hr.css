@@ -1,0 +1,69 @@
+/* 🎓 인사·자격 - 직원정보 · 직원경력 · 수정 창 · 엑셀 올리기 · ✍️ 직원싸인 (js/hr/*) */
+
+/* 🎓 인사·자격 - 직원정보 · 직원경력 (조회 전용 표) */
+/* 글자 칸은 왼쪽, 날짜·숫자 칸은 가운데 · 머리글은 표 안에서 위에 고정 */
+.hr-wrap { max-height: 72vh; overflow: auto; border: 1px solid #dee2e6; border-radius: 8px; }
+.hr-tbl { width: 100%; table-layout: fixed; }
+.hr-tbl thead th { position: sticky; top: 0; z-index: 2; background: #f1f3f5; box-shadow: 0 1px 0 #dee2e6; }
+.hr-tbl th.l { text-align: left; padding-left: 12px; }
+.hr-tbl td { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.hr-tbl td.l { text-align: left; padding-left: 12px; white-space: nowrap; }
+.hr-tbl td small { display: block; color: #868e96; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.hr-tbl tbody tr { cursor: default; }
+.hr-tbl td a { color: #1c64d9; text-decoration: none; } .hr-tbl td a:hover { text-decoration: underline; }
+.hr-grade { font-weight: bold; } .hr-grade.g0 { color: #c92a2a; } .hr-grade.g1 { color: #e8590c; } .hr-grade.g2 { color: #1971c2; } .hr-grade.g3 { color: #495057; }
+.hr-sel { height: 32px; border: 1px solid #dee2e6; border-radius: 999px; padding: 0 10px; font-size: 13px; background: #fff; margin: 0; }
+.hr-stat { margin-left: auto; font-size: 13px; color: #495057; } .hr-stat b { color: #222; }
+.as-link-note { background: #eef4ff; color: #24447a; border-radius: 6px; padding: 6px 10px; font-size: 12px; margin: 0 0 8px; }
+#assoc-modal-body input:disabled, #assoc-modal-body select:disabled { background: #f8f9fa; color: #495057; cursor: not-allowed; }
+/* ✏️ 직원정보·경력 수정 창 */
+.hr-tbl tbody tr { cursor: pointer; }
+.hr-tbl tr.resigned td { color: #adb5bd; }
+#hr-modal-body label { display: block; font-size: 12px; color: #868e96; margin-bottom: 3px; }
+#hr-modal-body input, #hr-modal-body select { width: 100%; box-sizing: border-box; height: 34px; margin: 0; padding: 0 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; font-family: inherit; background: #fff; }
+#hr-modal-body .chg { border-color: #f08c00; background: #fff9db; }
+.hr-note { background: #f1f3f5; color: #495057; border-radius: 6px; padding: 8px 10px; font-size: 12.5px; margin: 6px 0; }
+.hr-note.warn { background: #fff4e6; color: #d9480f; }
+.hr-hist { margin-top: 12px; font-size: 12.5px; color: #495057; }
+.hr-hist summary { cursor: pointer; color: #1c64d9; }
+.hr-hist div { padding: 4px 0; border-bottom: 1px dashed #eee; }
+.hr-tbl td small.hr-empty { color: #e8590c; }
+.hr-assoc-picks { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: 8px; }
+.hr-assoc-picks.chg { background: #fff9db; outline: 1px solid #f08c00; }
+#hr-modal-body .hr-assoc-picks input { width: auto; height: auto; }
+/* 전기기술인 · 정보통신 협회 옆 설계/감리 등록 (협회를 체크하면 나타남) */
+.hr-assoc-grp { display: inline-flex; align-items: center; gap: 4px; }
+.hr-reg { display: none; align-items: center; gap: 8px; padding: 3px 10px; border: 1px dashed #91a7ff; border-radius: 16px; background: #f8f9ff; font-size: 12.5px; }
+.hr-assoc-grp:has(> label input:checked) .hr-reg { display: inline-flex; }
+.hr-reg label { display: inline-flex; align-items: center; gap: 3px; margin: 0; cursor: pointer; }
+.hr-reg label:has(input:checked) { color: #3b5bdb; font-weight: bold; }
+/* 📤 직원명단 엑셀 - 바뀐 것만 골라서 (hr-import.js · hr-sign.js) */
+.hrimp-list { max-height: 52vh; overflow: auto; border: 1px solid #dee2e6; border-radius: 8px; margin-top: 10px; }
+.hrimp-row { display: flex; align-items: flex-start; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #f1f3f5; margin: 0; cursor: pointer; font-weight: normal; }
+.hrimp-row:last-child { border-bottom: 0; }
+.hrimp-row:hover { background: #f8f9fa; }
+.hrimp-row input { width: auto; height: auto; margin: 3px 0 0; }
+.hrimp-who { width: 150px; flex-shrink: 0; }
+.hrimp-who small { display: block; color: #e67700; font-size: 12px; margin-top: 2px; }
+.hrimp-who small.hrimp-new { color: #2b8a3e; }
+.hrimp-edited { display: block; color: #1c64d9; font-size: 11.5px; margin-top: 3px; }
+.hrimp-body { flex: 1; font-size: 13px; line-height: 1.7; text-align: left; }
+
+/* ✍️ 직원싸인 */
+.sign-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin-top: 4px; }
+.sign-card { border: 1px solid #dee2e6; border-radius: 10px; background: #fff; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; }
+.sign-card.resigned { opacity: .55; }
+.sign-who { text-align: left; }
+.sign-who small { display: block; color: #868e96; font-size: 12px; margin-top: 2px; }
+.sign-img { height: 96px; border: 1px solid #f1f3f5; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fff; overflow: hidden; }
+.sign-img img { max-width: 100%; max-height: 88px; object-fit: contain; }
+.sign-img:hover { border-color: #91a7ff; }
+.sign-card.none .sign-img { border: 1.5px dashed #ced4da; background: #f8f9fa; color: #868e96; font-size: 13px; }
+.sign-card.none .sign-img:hover { border-color: #4c6ef5; color: #3b5bdb; }
+.sign-foot { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.sign-foot .sub { margin-right: auto; }
+.sign-foot .pay-btn { padding: 3px 8px; font-size: 12px; }
+.sign-empty-all { grid-column: 1 / -1; padding: 50px 20px; text-align: center; color: #868e96; line-height: 1.8; border: 1.5px dashed #dee2e6; border-radius: 10px; }
+.sign-imp-pair { flex: 1; display: flex; align-items: center; gap: 12px; }
+.sign-th { width: 170px; height: 64px; border: 1px solid #e9ecef; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #fff; }
+.sign-th img { max-width: 160px; max-height: 58px; object-fit: contain; }

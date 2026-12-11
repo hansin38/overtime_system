@@ -1,7 +1,7 @@
 // ==========================================
 // leave-common.js (연차 공통 규칙·휴가신청서 양식)
 // 사원 연차신청 / 결재자 서명 / 관리자 연차관리 화면이 함께 사용
-// ⚠️ 공휴일 목록(holidays)은 js/ot-rules.js에서 공통 관리 (이 파일보다 먼저 로드)
+// ⚠️ 공휴일 목록(holidays)은 js/shared/ot-rules.js에서 공통 관리 (이 파일보다 먼저 로드)
 // ==========================================
 
 const COMPANY_NAME = "(주)한신콘설탄트";           // 로고 이미지를 못 불러올 때 대신 표시
@@ -329,7 +329,7 @@ function renderLeaveSheetHtml(data, requests, options = {}) {
     `;
 }
 
-// 📢 연차 사용촉진 촉구서·지정 통보서 양식 (관리자 인쇄 · 직원 수신함 보기 공용 · js/leavejs/leave-promote.js, leave-inbox.js)
+// 📢 연차 사용촉진 촉구서·지정 통보서 양식 (관리자 인쇄 · 직원 수신함 보기 공용 · js/leave/leave-promote-print.js, leave-inbox.js)
 const LVP_PRINT_CSS = `
     @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; background: #fff; font-family: 'Malgun Gothic', sans-serif; color: #222; }
