@@ -52,6 +52,8 @@
             <button id="tab-hrcareer-admin" class="admin-nav-item" onclick="switchAdminTab('hrcareer')">📚 직원경력 관리</button>
             <button id="tab-hrsign-admin" class="admin-nav-item" onclick="switchAdminTab('hrsign')">✍️ 직원싸인</button>
             <button id="tab-assoc-admin" class="admin-nav-item" onclick="switchAdminTab('assoc')">🏛 협회 관리</button>
+            <div class="admin-nav-h">📖 안내</div>
+            <button id="tab-structure-admin" class="admin-nav-item" onclick="switchAdminTab('structure')">🗺 시스템 구조</button>
         </nav>
         <div class="admin-main">
 
@@ -333,6 +335,11 @@
             <input type="file" id="sign-file" accept="image/*" style="display: none;" onchange="onSignFile(this)">
             <div id="sign-grid" class="sign-grid"></div>
             <div class="staff-foot">사인이 필요한 사람만 명단에 있어요 (직원명단 엑셀의 「3싸인」 시트) · 빈칸을 누르면 사인 그림(PNG · JPG)을 올릴 수 있어요 · 사인을 누르면 다른 그림으로 바꿔요 · 사인이 필요 없는 사람은 [빼기] · 🔒 관리자만 볼 수 있어요</div>
+        </div>
+
+        <!-- 🗺 시스템 구조 (docs/structure.html 을 처음 열 때만 불러옴 - admin-core.js openStructureTab) -->
+        <div id="structure-admin-section" style="display: none;">
+            <iframe id="structure-frame" title="시스템 구조도" style="width: 100%; border: 0; min-height: 80vh; display: block;"></iframe>
         </div>
 
         <!-- 🏛 협회 관리 (기술자 협회 가입·교육 현황 · 전 직원 대상, 사원정보와 별도 명단 - js/assoc/*) -->

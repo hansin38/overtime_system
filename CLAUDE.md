@@ -39,6 +39,10 @@
 | 👤 직원정보 · 📚 직원경력 `hrinfo-/hrcareer-admin-section` | `js/hr/hr-table.js` (표·필터), `hr-modal.js` (수정 창·퇴사), `hr-import.js` (직원명단.xlsx → 바뀐 것만 반영) | `css/hr.css` |
 | ✍️ 직원싸인 `hrsign-admin-section` | `js/hr/hr-sign.js`, `hr-sign-parse.js` (xlsx 속 그림 꺼내기) | `css/hr.css` |
 
+| 🗺 시스템 구조 `structure-admin-section` | `admin-core.js` 의 `openStructureTab` (iframe 으로 불러옴) | `docs/structure.html` (혼자 완결된 페이지) |
+
+**구조도 갱신**: 파일·폴더·메뉴·컬렉션을 추가/이동/삭제하면 `docs/structure.html` 의 해당 줄도 같이 고친다 (사용자가 보는 구조 설명서).
+
 **새 탭 추가 체크리스트**: admin.html 메뉴 버튼 + 섹션 → `admin-core.js` 의 `switchAdminTab` 세 군데 + 기억할 탭 목록(`lastTab`) → 창이 있으면 `ADMIN_MODAL_CLOSERS`.
 
 ## 공용 도우미 (어디에 있나)

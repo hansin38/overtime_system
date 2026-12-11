@@ -46,7 +46,7 @@ function startAdminSystem() {
 
     // 새로고침 전에 보던 탭으로 (기본은 연장근로 결재)
     const lastTab = recallAdminView('adminTab');
-    if (['leave', 'pay', 'staff', 'assoc', 'hrinfo', 'hrcareer', 'hrsign'].includes(lastTab)) switchAdminTab(lastTab);
+    if (['leave', 'pay', 'staff', 'assoc', 'hrinfo', 'hrcareer', 'hrsign', 'structure'].includes(lastTab)) switchAdminTab(lastTab);
 }
 
 // 🔐 관리자 로그인 (브라우저 탭을 닫으면 로그아웃되도록 SESSION 유지)
@@ -82,6 +82,15 @@ function migrateLegacyWages() {
 function rememberAdminView(key, value) { try { sessionStorage.setItem(key, value); } catch (e) {} }
 function recallAdminView(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
 
+// 🗺 시스템 구조: 처음 열 때만 docs/structure.html 을 불러오고, 내용 높이에 맞춰 창 높이를 늘림 (스크롤 한 번으로 보기)
+function openStructureTab() {
+    const f = document.getElementById('structure-frame');
+    if (f.dataset.loaded) return;
+    f.dataset.loaded = '1';
+    f.onload = () => { try { const fit = () => { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; }; fit(); setTimeout(fit, 800); } catch (e) {} };
+    f.src = 'docs/structure.html';
+}
+
 function switchAdminTab(tab) {
     const isLeave = tab === 'leave';
     rememberAdminView('adminTab', tab);
@@ -93,6 +102,7 @@ function switchAdminTab(tab) {
     document.getElementById('hrinfo-admin-section').style.display = tab === 'hrinfo' ? 'block' : 'none';
     document.getElementById('hrcareer-admin-section').style.display = tab === 'hrcareer' ? 'block' : 'none';
     document.getElementById('hrsign-admin-section').style.display = tab === 'hrsign' ? 'block' : 'none';
+    document.getElementById('structure-admin-section').style.display = tab === 'structure' ? 'block' : 'none';
     document.getElementById('tab-ot-admin').classList.toggle('active', tab === 'ot');
     document.getElementById('tab-leave-admin').classList.toggle('active', isLeave);
     document.getElementById('tab-pay-admin').classList.toggle('active', tab === 'pay');
@@ -101,12 +111,14 @@ function switchAdminTab(tab) {
     document.getElementById('tab-hrinfo-admin').classList.toggle('active', tab === 'hrinfo');
     document.getElementById('tab-hrcareer-admin').classList.toggle('active', tab === 'hrcareer');
     document.getElementById('tab-hrsign-admin').classList.toggle('active', tab === 'hrsign');
-    if (tab === 'pay') openPayrollTab(); // js/payroll-month.js
-    if (tab === 'staff') openStaffTab(); // js/staff-admin.js
+    document.getElementById('tab-structure-admin').classList.toggle('active', tab === 'structure');
+    if (tab === 'pay') openPayrollTab(); // js/payroll/payroll-month.js
+    if (tab === 'staff') openStaffTab(); // js/admin/staff-admin.js
     if (tab === 'assoc') openAssocTab(); // js/assoc/assoc-list.js
     if (tab === 'hrinfo') openHrTab('info'); // js/hr/hr-table.js
     if (tab === 'hrcareer') openHrTab('career');
-    if (tab === 'hrsign') openSignTab(); // js/hr-sign.js
+    if (tab === 'hrsign') openSignTab(); // js/hr/hr-sign.js
+    if (tab === 'structure') openStructureTab();
     if (isLeave && !leaveAdminLoaded) {
         initLeaveYearSelect();
         loadLeaveAdmin();
