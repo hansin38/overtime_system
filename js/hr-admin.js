@@ -1,6 +1,6 @@
 // ==========================================
 // 🎓 인사 · 자격 - 직원정보 관리 · 직원경력 관리 (관리자 조회 전용, hr-admin.js)
-// - 데이터: 처음 한 번 직원명단.xlsx 로 올리고, 그다음부터는 이 화면(수정 창)이 원본 · 엑셀을 다시 올리면 통째로 바뀜(경고)
+// - 데이터: 처음 한 번 직원명단.xlsx 로 올리고, 그다음부터는 이 화면(수정 창)이 원본 · 엑셀을 다시 올리면 바뀐 사람·칸만 골라서 반영
 //     「1기본정보」 → 직원정보 (성명 · 직급 · 부서 · 생년월일 · 전화 · 입사일 · 주소 · 이메일)
 //     「2경력,학력」 → 직원경력 (구분 · 분야 · 자격등급 · 회사등록 · 자격증 · 발급번호 · 합격일 · 학력)
 // - 🔒 주민번호는 저장하지 않고 생년월일만 뽑음 (개인정보보호법 제24조의2 - 주민번호는 암호화 보관 의무)
@@ -274,7 +274,7 @@ function openHrModal(id = null, tab = 'info') {
         <div id="hrm-pane-info" class="pay-fg c3">${HR_FIELDS.info.map(f => field('info', f)).join('')}</div>
         <div id="hrm-pane-career" class="pay-fg c3"><div class="hr-note" style="grid-column: span 3;">부서 · 직급: <b>${esc([(p && p.info || {}).department, (p && p.info || {}).position].filter(Boolean).join(' · ') || '-')}</b> <span class="sub">(기본정보에서 바꿔요)</span></div>${p && !p.career ? '<div class="hr-note" style="grid-column: span 3;">경력 관리를 하지 않는 직원이에요. 칸을 채우고 저장하면 직원경력 관리에 나와요.</div>' : ''}${HR_FIELDS.career.map(f => field('career', f)).join('')}</div>
         ${p && p.resigned ? `<div class="hr-note warn">🚪 ${esc(p.resigned.date || '')} 퇴사 처리된 직원이에요.</div>` : ''}
-        ${hist.length ? `<details class="hr-hist"><summary>🕘 변경 기록 ${hist.length}건</summary>${hist.map(h => `<div><b>${esc(h.at || '')}</b> ${h.changes.map(c => `${esc(c.label)} <span class="sub">${esc(c.from || '(빈칸)')}</span> → ${esc(c.to || '(빈칸)')}`).join(' · ')}</div>`).join('')}</details>` : ''}`;
+        ${hist.length ? `<details class="hr-hist"><summary>🕘 변경 기록 ${hist.length}건</summary>${hist.map(h => `<div><b>${esc(h.at || '')}</b>${h.by ? ` <span class="sub">(${esc(h.by)})</span>` : ''} ${h.changes.map(c => `${esc(c.label)} <span class="sub">${esc(c.from || '(빈칸)')}</span> → ${esc(c.to || '(빈칸)')}`).join(' · ')}</div>`).join('')}</details>` : ''}`;
     document.getElementById('hr-modal-last').innerText = last ? `마지막 수정: ${last.at} · ${last.changes.slice(0, 2).map(c => `${c.label} ${c.from || '(빈칸)'} → ${c.to || '(빈칸)'}`).join(' · ')}${last.changes.length > 2 ? ` 외 ${last.changes.length - 2}칸` : ''}` : (p ? '' : '새 직원은 이름만 있어도 저장돼요');
     const rb = document.getElementById('hr-modal-resign');
     rb.style.display = p ? '' : 'none';
@@ -390,7 +390,7 @@ document.addEventListener('click', () => ['info', 'career'].forEach(k => { const
 function toggleHrShowResigned() { HR.showResigned = !HR.showResigned; renderHr('info'); renderHr('career'); }
 
 // ------------------------------------------
-// 📤 직원명단.xlsx 올리기 (1기본정보 + 2경력,학력 → 통째로 바꿈)
+// 📤 직원명단.xlsx 읽기 (1기본정보 + 2경력,학력)
 // ------------------------------------------
 function parseHrWorkbook(wb) {
     const sheet = (n) => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) : null;
@@ -420,11 +420,45 @@ function parseHrWorkbook(wb) {
     return Object.values(byName).map(p => ({ ...p, info: p.info || null, career: p.career || null }));
 }
 
+
+// ------------------------------------------
+// 🔍 엑셀 ↔ 사이트 비교 → 바뀐 사람만 골라서 반영 (2026-12-11)
+//   - 이름으로 짝지음 · 바뀐 칸만 바꾸고 나머지(협회 등록 분야 · 퇴사 처리 · 변경 기록)는 그대로
+//   - 엑셀에 없는 사람은 지우지 않음 (퇴사는 수정 창의 [퇴사 처리]로)
+//   - 사이트에서 고친 적 있는 사람은 ✏️ 표시 → 엑셀이 옛날 값이면 되돌아갈 수 있어서 확인하라고 알려 줌
+// ------------------------------------------
+const HR_CMP = {
+    info: HR_FIELDS.info.filter(f => !f.root),
+    career: HR_FIELDS.career,
+};
+// 비교용 값 (같은 뜻이면 같은 글자가 되게)
+function hrCmpValue(d, f) {
+    if (!d) return '';
+    const v = d[f.k];
+    if (f.k === 'companyReg') return v === true ? 'Y' : v === false ? 'N' : '';
+    if (f.k === 'gradYear') return hrYm(v);
+    if (f.assoc) return hrAssocLabels(v || '');
+    return String(v ?? '').trim();
+}
+function hrDiffOf(site, xl) {
+    const changes = [];
+    ['info', 'career'].forEach(t => {
+        if (!xl[t]) return;   // 엑셀에 그 시트 줄이 없으면 건드리지 않음
+        HR_CMP[t].forEach(f => {
+            const a = hrCmpValue(site && site[t], f), b = hrCmpValue(xl[t], f);
+            if (a !== b) changes.push({ t, k: f.k, label: `${t === 'career' ? '[경력] ' : ''}${f.label}`, from: f.assoc ? asText((site && site[t] || {})[f.k]) : a, to: f.assoc ? asText(xl[t][f.k]) : b });
+        });
+    });
+    return changes;
+}
+
 function openHrImport() {
     HR.importRows = [];
+    HR.importPlan = null;
     document.getElementById('hr-imp-file').value = '';
     document.getElementById('hr-imp-result').innerHTML = '';
-    document.getElementById('hr-imp-save').disabled = true;
+    const btn = document.getElementById('hr-imp-save');
+    btn.disabled = true; btn.innerText = '저장';
     document.getElementById('hr-imp-modal').style.display = 'flex';
 }
 function closeHrImport() { document.getElementById('hr-imp-modal').style.display = 'none'; }
@@ -436,14 +470,21 @@ function onHrImportFile(input) {
     reader.onload = () => {
         try {
             HR.importRows = parseHrWorkbook(XLSX.read(new Uint8Array(reader.result), { type: 'array' }));
-            const nInfo = HR.importRows.filter(p => p.info).length, nCareer = HR.importRows.filter(p => p.career).length;
-            document.getElementById('hr-imp-result').innerHTML = `
-                <div class="lvimp-sum"><span>읽은 사람 <b>${HR.importRows.length}</b>명</span><span class="ok">직원정보 <b>${nInfo}</b>명</span><span class="ok">직원경력 <b>${nCareer}</b>명</span></div>
-                <div class="pay-note" style="margin-top: 10px;">⚠️ 저장하면 지금 사이트의 직원정보·직원경력이 <b>이 엑셀 내용으로 통째로 바뀌어요</b>. 화면에서 고친 내용·변경 기록·퇴사 처리도 모두 엑셀 기준으로 돌아가요.<br>
-                🔒 주민번호는 저장하지 않고 생년월일만 뽑았어요.</div>`;
-            const btn = document.getElementById('hr-imp-save');
-            btn.disabled = !HR.importRows.length;
-            btn.innerText = `${HR.importRows.length}명 저장`;
+            const byName = {};
+            HR.people.forEach(p => { (byName[p.name] = byName[p.name] || []).push(p); });
+            const plan = { changed: [], added: [], same: 0, missing: [] };
+            const seen = new Set();
+            HR.importRows.forEach(x => {
+                const site = (byName[x.name] || [])[0];
+                if (!site) { plan.added.push({ x }); return; }
+                seen.add(site.id);
+                const changes = hrDiffOf(site, x);
+                if (changes.length) plan.changed.push({ x, site, changes });
+                else plan.same++;
+            });
+            plan.missing = HR.people.filter(p => !seen.has(p.id) && !p.resigned);
+            HR.importPlan = plan;
+            renderHrImportPlan();
         } catch (e) {
             console.error(e);
             alert(e.message || '엑셀을 읽지 못했어요.');
@@ -452,21 +493,65 @@ function onHrImportFile(input) {
     reader.readAsArrayBuffer(file);
 }
 
+function renderHrImportPlan() {
+    const plan = HR.importPlan;
+    const row = (kind, i, name, sub, body, checked) => `<label class="hrimp-row"><input type="checkbox" class="hrimp-pick" data-kind="${kind}" data-i="${i}" ${checked ? 'checked' : ''} onchange="updateHrImportBtn()">
+        <span class="hrimp-who"><b>${esc(name)}</b>${sub}</span><span class="hrimp-body">${body}</span></label>`;
+    const edited = (p) => p.history && p.history.some(h => !h.by) ? ' <span class="hrimp-edited" title="사이트 수정 창에서 고친 적이 있어요. 엑셀 값이 더 옛날이면 되돌아가요.">✏️ 사이트에서 고친 적 있음</span>' : '';
+    const list = [
+        ...plan.changed.map((c, i) => row('changed', i, c.x.name, `<small>바뀜 ${c.changes.length}칸</small>${edited(c.site)}`,
+            c.changes.map(d => `<div>${esc(d.label)} <span class="sub">${esc(d.from || '(빈칸)')}</span> → <b>${esc(d.to || '(빈칸)')}</b></div>`).join(''), true)),
+        ...plan.added.map((a, i) => row('added', i, a.x.name, '<small class="hrimp-new">새 직원</small>',
+            `<div class="sub">${esc([a.x.info && a.x.info.department, a.x.info && a.x.info.position].filter(Boolean).join(' · ') || '경력 시트에만 있음')}</div>`, true)),
+    ].join('');
+    document.getElementById('hr-imp-result').innerHTML = `
+        <div class="lvimp-sum"><span>읽은 사람 <b>${HR.importRows.length}</b>명</span><span class="warn">바뀐 사람 <b>${plan.changed.length}</b>명</span><span class="ok">새 직원 <b>${plan.added.length}</b>명</span><span>그대로 <b>${plan.same}</b>명</span></div>
+        ${list ? `<div class="hrimp-list">${list}</div>` : '<div class="hr-note">사이트와 엑셀 내용이 모두 같아요. 바꿀 게 없어요.</div>'}
+        <div class="pay-note" style="margin-top: 12px;">✅ 체크한 사람의 <b>바뀐 칸만</b> 엑셀 값으로 바꿔요. 나머지 칸 · 협회 등록 분야 · 퇴사 처리는 그대로 두고, 변경 기록에 '엑셀' 로 남겨요.<br>
+        ${plan.missing.length ? `ℹ️ 사이트에만 있고 엑셀엔 없는 사람 ${plan.missing.length}명(${plan.missing.map(p => esc(p.name)).join(', ')})은 지우지 않아요. 퇴사했으면 수정 창에서 [퇴사 처리]를 눌러 주세요.<br>` : ''}
+        🔒 주민번호는 저장하지 않고 생년월일만 뽑았어요.</div>`;
+    updateHrImportBtn();
+}
+function updateHrImportBtn() {
+    const n = document.querySelectorAll('#hr-imp-result .hrimp-pick:checked').length;
+    const btn = document.getElementById('hr-imp-save');
+    btn.disabled = !n;
+    btn.innerText = n ? `${n}명 반영` : '저장';
+}
+
 function saveHrImport() {
-    if (!HR.importRows.length || !confirm(`직원정보·직원경력을 이 엑셀 내용(${HR.importRows.length}명)으로 바꿀까요?`)) return;
-    const used = {};
-    const docs = HR.importRows.map(p => {
-        let id = p.name.replace(/[\/.#$\[\]]/g, '_');
-        used[id] = (used[id] || 0) + 1;
-        if (used[id] > 1) id += `_${used[id]}`;   // 같은 이름이 두 명이면 _2
-        return { id, data: { ...p, updatedAt: firebase.firestore.FieldValue.serverTimestamp() } };
+    const plan = HR.importPlan;
+    if (!plan) return;
+    const picks = Array.from(document.querySelectorAll('#hr-imp-result .hrimp-pick:checked')).map(el => ({ kind: el.dataset.kind, i: Number(el.dataset.i) }));
+    if (!picks.length || !confirm(`체크한 ${picks.length}명의 바뀐 칸만 엑셀 값으로 반영할까요?`)) return;
+    const at = hrNow(), stamp = firebase.firestore.FieldValue.serverTimestamp();
+    const used = new Set(HR.people.map(p => p.id));
+    const writes = [];
+    picks.forEach(({ kind, i }) => {
+        if (kind === 'changed') {
+            const { x, site, changes } = plan.changed[i];
+            const info = site.info || x.info ? { ...(site.info || {}) } : null, career = site.career || x.career ? { ...(site.career || {}) } : null;
+            changes.forEach(c => {
+                const target = c.t === 'info' ? info : career;
+                target[c.k] = c.k === 'gradYear' ? hrYm(x[c.t][c.k]) : x[c.t][c.k];
+            });
+            if (career && info) { career.department = info.department || ''; career.position = info.position || ''; }
+            const history = (site.history || []).concat([{ at, by: '엑셀', changes: changes.map(c => ({ label: c.label, from: c.from, to: c.to })) }]).slice(-50);
+            const data = { info, career, history, updatedAt: stamp };
+            if (x.no && !site.no) data.no = x.no;
+            writes.push({ id: site.id, data, merge: true });
+        } else {
+            const { x } = plan.added[i];
+            let id = x.name.replace(/[\/.#$\[\]]/g, '_'), base = id, n = 1;
+            while (used.has(id)) id = `${base}_${++n}`;   // 같은 이름이 있으면 _2
+            used.add(id);
+            writes.push({ id, data: { ...x, history: [{ at, by: '엑셀', changes: [{ label: '직원 추가', from: '', to: x.name }] }], updatedAt: stamp } });
+        }
     });
-    const keep = new Set(docs.map(d => d.id));
     const batch = db.batch();
-    HR.people.filter(p => !keep.has(p.id)).forEach(p => batch.delete(db.collection('hr_staff').doc(p.id)));   // 엑셀에서 빠진 사람은 지움
-    docs.forEach(d => batch.set(db.collection('hr_staff').doc(d.id), d.data));
+    writes.forEach(w => batch.set(db.collection('hr_staff').doc(w.id), w.data, w.merge ? { merge: true } : {}));
     batch.commit().then(() => {
-        alert('저장했어요.');
+        alert(`${writes.length}명 반영했어요.`);
         closeHrImport();
         HR.loaded = false;   // 협회 관리도 다음에 열 때 새 직원정보로 연결됨
         const kind = document.getElementById('hrcareer-admin-section').style.display === 'block' ? 'career' : 'info';

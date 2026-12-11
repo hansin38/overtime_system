@@ -43,7 +43,7 @@ function startAdminSystem() {
 
     // 새로고침 전에 보던 탭으로 (기본은 연장근로 결재)
     const lastTab = recallAdminView('adminTab');
-    if (['leave', 'pay', 'staff', 'assoc', 'hrinfo', 'hrcareer'].includes(lastTab)) switchAdminTab(lastTab);
+    if (['leave', 'pay', 'staff', 'assoc', 'hrinfo', 'hrcareer', 'hrsign'].includes(lastTab)) switchAdminTab(lastTab);
 }
 
 // 🔐 관리자 로그인 (브라우저 탭을 닫으면 로그아웃되도록 SESSION 유지)
@@ -532,6 +532,7 @@ function switchAdminTab(tab) {
     document.getElementById('assoc-admin-section').style.display = tab === 'assoc' ? 'block' : 'none';
     document.getElementById('hrinfo-admin-section').style.display = tab === 'hrinfo' ? 'block' : 'none';
     document.getElementById('hrcareer-admin-section').style.display = tab === 'hrcareer' ? 'block' : 'none';
+    document.getElementById('hrsign-admin-section').style.display = tab === 'hrsign' ? 'block' : 'none';
     document.getElementById('tab-ot-admin').classList.toggle('active', tab === 'ot');
     document.getElementById('tab-leave-admin').classList.toggle('active', isLeave);
     document.getElementById('tab-pay-admin').classList.toggle('active', tab === 'pay');
@@ -539,11 +540,13 @@ function switchAdminTab(tab) {
     document.getElementById('tab-assoc-admin').classList.toggle('active', tab === 'assoc');
     document.getElementById('tab-hrinfo-admin').classList.toggle('active', tab === 'hrinfo');
     document.getElementById('tab-hrcareer-admin').classList.toggle('active', tab === 'hrcareer');
+    document.getElementById('tab-hrsign-admin').classList.toggle('active', tab === 'hrsign');
     if (tab === 'pay') openPayrollTab(); // js/payroll-month.js
     if (tab === 'staff') openStaffTab(); // js/staff-admin.js
     if (tab === 'assoc') openAssocTab(); // js/assoc-admin.js
     if (tab === 'hrinfo') openHrTab('info'); // js/hr-admin.js
     if (tab === 'hrcareer') openHrTab('career');
+    if (tab === 'hrsign') openSignTab(); // js/hr-sign.js
     if (isLeave && !leaveAdminLoaded) {
         initLeaveYearSelect();
         loadLeaveAdmin();

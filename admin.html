@@ -46,6 +46,7 @@
             <div class="admin-nav-h">🎓 인사 · 자격</div>
             <button id="tab-hrinfo-admin" class="admin-nav-item" onclick="switchAdminTab('hrinfo')">👤 직원정보 관리</button>
             <button id="tab-hrcareer-admin" class="admin-nav-item" onclick="switchAdminTab('hrcareer')">📚 직원경력 관리</button>
+            <button id="tab-hrsign-admin" class="admin-nav-item" onclick="switchAdminTab('hrsign')">✍️ 직원싸인</button>
             <button id="tab-assoc-admin" class="admin-nav-item" onclick="switchAdminTab('assoc')">🏛 협회 관리</button>
         </nav>
         <div class="admin-main">
@@ -284,8 +285,8 @@
                 <div class="staff-actions"><button id="hr-reveal-btn" class="pay-btn" onclick="toggleHrReveal()">🔒 개인정보 보기</button>
                     <button class="pay-btn blue" onclick="openHrModal(null, 'info')">＋ 직원 추가</button>
                     <button class="pay-btn" onclick="downloadHrExcel('info')">⬇ 엑셀 받기</button>
-                    <span class="as-more-wrap"><button class="pay-btn" onclick="toggleHrMenu(event, 'info')" title="엑셀로 전체 다시 올리기">⋯</button>
-                        <span id="hr-more-info" class="as-more-menu"><button type="button" onclick="openHrImport()">📤 직원명단 엑셀로 전체 다시 올리기<br><small style="color:#e03131">지금 데이터가 통째로 바뀌어요</small></button></span></span></div>
+                    <span class="as-more-wrap"><button class="pay-btn" onclick="toggleHrMenu(event, 'info')" title="엑셀로 바뀐 것만 올리기">⋯</button>
+                        <span id="hr-more-info" class="as-more-menu"><button type="button" onclick="openHrImport()">📤 직원명단 엑셀로 바뀐 것만 올리기<br><small class="sub">사이트와 비교해서 바뀐 사람만 골라 반영해요</small></button></span></span></div>
             </div>
             <div class="staff-wrap hr-wrap"><table class="staff-tbl hr-tbl">
                 <thead><tr id="hr-info-head"></tr></thead>
@@ -304,14 +305,30 @@
                 <div class="staff-actions">
                     <button class="pay-btn blue" onclick="openHrModal(null, 'career')">＋ 직원 추가</button>
                     <button class="pay-btn" onclick="downloadHrExcel('career')">⬇ 엑셀 받기</button>
-                    <span class="as-more-wrap"><button class="pay-btn" onclick="toggleHrMenu(event, 'career')" title="엑셀로 전체 다시 올리기">⋯</button>
-                        <span id="hr-more-career" class="as-more-menu"><button type="button" onclick="openHrImport()">📤 직원명단 엑셀로 전체 다시 올리기<br><small style="color:#e03131">지금 데이터가 통째로 바뀌어요</small></button></span></span></div>
+                    <span class="as-more-wrap"><button class="pay-btn" onclick="toggleHrMenu(event, 'career')" title="엑셀로 바뀐 것만 올리기">⋯</button>
+                        <span id="hr-more-career" class="as-more-menu"><button type="button" onclick="openHrImport()">📤 직원명단 엑셀로 바뀐 것만 올리기<br><small class="sub">사이트와 비교해서 바뀐 사람만 골라 반영해요</small></button></span></span></div>
             </div>
             <div class="staff-wrap hr-wrap"><table class="staff-tbl hr-tbl">
                 <thead><tr id="hr-career-head"></tr></thead>
                 <tbody id="hr-career-tbody"></tbody>
             </table></div>
             <div class="staff-foot">직원명단 엑셀의 「2경력,학력」을 그대로 보여줘요 · 칸 머리를 누르면 정렬 · 위 버튼으로 등급·회사등록·협회별 보기 · 줄을 누르면 수정 창에서 바로 고쳐요(고칠 때마다 변경 기록이 남아요) · 🔒 관리자만 볼 수 있어요</div>
+        </div>
+
+        <!-- ✍️ 직원싸인 (직원명단 「3싸인」 시트의 사람만 · 관리자만 - js/hr-sign.js) -->
+        <div id="hrsign-admin-section" style="display: none;">
+            <h2 class="admin-page-title">✍️ 직원싸인</h2>
+            <div id="sign-chips"></div>
+            <div class="staff-bar">
+                <input class="staff-search" placeholder="🔍 이름 · 부서 검색" oninput="setSignSearch(this.value)">
+                <span class="sub" id="sign-count"></span>
+                <div class="staff-actions">
+                    <button class="pay-btn" onclick="addSignPerson()">＋ 사람 추가</button>
+                    <button class="pay-btn blue" onclick="openSignImport()">📤 엑셀에서 사인 가져오기</button></div>
+            </div>
+            <input type="file" id="sign-file" accept="image/*" style="display: none;" onchange="onSignFile(this)">
+            <div id="sign-grid" class="sign-grid"></div>
+            <div class="staff-foot">사인이 필요한 사람만 명단에 있어요 (직원명단 엑셀의 「3싸인」 시트) · 빈칸을 누르면 사인 그림(PNG · JPG)을 올릴 수 있어요 · 사인을 누르면 다른 그림으로 바꿔요 · 사인이 필요 없는 사람은 [빼기] · 🔒 관리자만 볼 수 있어요</div>
         </div>
 
         <!-- 🏛 협회 관리 (기술자 협회 가입·교육 현황 · 전 직원 대상, 사원정보와 별도 명단 - js/assoc-admin.js) -->
@@ -387,16 +404,32 @@
 
     <!-- 📤 [직원명단 엑셀 올리기 - 직원정보·직원경력] -->
     <div id="hr-imp-modal" class="pay-modal-bg" onclick="if (event.target === this) closeHrImport()">
-        <div class="pay-modal">
+        <div class="pay-modal wide">
             <div class="mh"><b>📤 직원명단 엑셀 올리기</b><button class="pay-btn ghost" onclick="closeHrImport()">✕</button></div>
             <label class="pay-drop">
                 <input type="file" id="hr-imp-file" accept=".xls,.xlsx" onchange="onHrImportFile(this)">
-                <b>직원명단.xlsx 고르기</b><small>「1기본정보」 · 「2경력,학력」 시트를 읽어요 (주민번호는 생년월일만)</small>
+                <b>직원명단.xlsx 고르기</b><small>「1기본정보」 · 「2경력,학력」 시트를 읽고 사이트와 비교해서 바뀐 사람만 보여줘요 (주민번호는 생년월일만)</small>
             </label>
             <div id="hr-imp-result"></div>
             <div class="pay-modal-foot">
                 <button class="pay-btn" onclick="closeHrImport()">닫기</button>
                 <button id="hr-imp-save" class="pay-btn blue" onclick="saveHrImport()" disabled>저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ✍️ [엑셀에서 사인 가져오기 - 3싸인 시트] -->
+    <div id="sign-imp-modal" class="pay-modal-bg" onclick="if (event.target === this) closeSignImport()">
+        <div class="pay-modal wide">
+            <div class="mh"><b>📤 엑셀에서 사인 가져오기</b><button class="pay-btn ghost" onclick="closeSignImport()">✕</button></div>
+            <label class="pay-drop">
+                <input type="file" id="sign-imp-file" accept=".xlsx" onchange="onSignImportFile(this)">
+                <b>직원명단.xlsx 고르기</b><small>「3싸인」 시트의 명단과 사인 그림을 읽어요 · 사이트와 비교해서 새로 들어오거나 바뀐 사람만 보여줘요</small>
+            </label>
+            <div id="sign-imp-result"></div>
+            <div class="pay-modal-foot">
+                <button class="pay-btn" onclick="closeSignImport()">닫기</button>
+                <button id="sign-imp-save" class="pay-btn blue" onclick="saveSignImport()" disabled>저장</button>
             </div>
         </div>
     </div>
@@ -746,5 +779,7 @@
     <script src="js/staff-admin.js"></script>
     <script src="js/assoc-admin.js"></script>
     <script src="js/hr-admin.js"></script>
+    <script src="js/hr-sign-parse.js"></script>
+    <script src="js/hr-sign.js"></script>
 </body>
 </html>
