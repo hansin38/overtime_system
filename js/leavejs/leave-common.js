@@ -78,6 +78,30 @@ function halfDayNote(d) {
     if (d.startDate === d.endDate) return ` ${HALF_LABELS[d.halfDay]}`;
     return d.halfDay === 'pm' ? ' (첫날 오후반차)' : d.halfDay === 'half' ? ' (마지막 날 반차)' : ' (마지막 날 오전반차)';
 }
+// ☕ 휴게시간 미사용 요청 - 근로기준법 제54조 제1항 단서 (2026.12.10 시행)
+//  반차로 그날 근로시간이 4시간이면, 근로자가 명시적으로 요청할 때 30분 휴게 없이 퇴근 가능 → 요청 문구·시각을 신청서에 서면으로 남김
+//  회사는 업무·안전상 이유로 거절할 수 있어 연차 결재와 따로 승인/거절 (status: '요청' → '승인' | '거절')
+const BREAK_WAIVER_TEXT = '본인은 반차 사용으로 근로시간이 4시간인 날, 근로기준법 제54조 제1항 단서에 따라 휴게시간(30분)을 이용하지 않을 것을 명시적으로 요청합니다. 당일 실제 근무가 4시간을 넘게 되면 이 요청은 적용되지 않습니다.';
+const BREAK_WAIVER_COLORS = { '요청': '#f08c00', '승인': '#2b8a3e', '거절': '#c92a2a' };
+// 반차가 걸린 날짜 (하루면 그날, 여러 날이면 오후반차=첫날 · 오전반차=마지막 날)
+function breakWaiverDate(d) {
+    const log = (d.detailLogs || []).find(l => l.type === 'am' || l.type === 'pm' || l.type === 'half');
+    return log ? log.date : '';
+}
+function breakWaiverStatusText(bw) {
+    if (!bw) return '';
+    if (bw.status === '승인') return '회사 승인';
+    if (bw.status === '거절') return `회사 거절${bw.note ? ` (${bw.note})` : ''}`;
+    return '회사 승인 대기';
+}
+// 목록용 작은 표시
+function breakWaiverBadge(d) {
+    const bw = d.breakWaiver;
+    if (!bw) return '';
+    const st = !bw.status || bw.status === '요청' ? '대기' : bw.status;
+    return `<span class="bw-badge" style="color: ${BREAK_WAIVER_COLORS[bw.status] || '#888'};" title="${BREAK_WAIVER_TEXT}">휴게 미사용 · ${st}</span>`;
+}
+
 function periodSummary(d) {
     if (!d.startDate) return '-';
     if (d.startDate === d.endDate) return `${d.startDate}${halfDayNote(d)}`;
@@ -286,6 +310,11 @@ function renderLeaveSheetHtml(data, requests, options = {}) {
                 <tr><th>휴가 종류</th><td><div class="lp-types">${typeBoxes}</div></td></tr>
                 <tr><th>휴가 사유</th><td>${data.reason || ''}</td></tr>
                 <tr><th>휴가 기간</th><td>${periodText}</td></tr>
+                ${data.breakWaiver ? `<tr><th>휴게시간</th><td class="lp-break">
+                    <div>30분 미사용 (반차일 바로 퇴근)　·　${breakWaiverStatusText(data.breakWaiver)}</div>
+                    <div class="lp-break-text">${data.breakWaiver.text || BREAK_WAIVER_TEXT}
+                        (요청 ${data.breakWaiver.checkedAt ? new Date(data.breakWaiver.checkedAt).toLocaleString('ko-KR') : '-'}${data.breakWaiver.decidedAt?.toDate ? ` · 확인 ${data.breakWaiver.decidedAt.toDate().toLocaleString('ko-KR')}` : ''})</div>
+                </td></tr>` : ''}
                 <tr><th>비상연락처</th><td>${data.emergencyContact || ''}</td></tr>
             </table>
 

@@ -720,7 +720,7 @@ function leaveSignStatusHtml(data) {
         return ['manager', 'director'].map(slot => {
             const s = data.signatures && data.signatures[slot];
             if (s) return `✅ ${signatureDateText(s)}`;
-            return slot === adminSlot ? `<span style="color: #2b8a3e;" title="${(data.adminApproval.reason || '').replace(/"/g, '&quot;')}">🛡️ 관리자</span>` : '⬜';
+            return slot === adminSlot ? `<span style="color: #2b8a3e; white-space: nowrap;" title="${(data.adminApproval.reason || '').replace(/"/g, '&quot;')}">🛡️ 관리자</span>` : '⬜';
         }).join(' / ');
     }
     return ['manager', 'director'].map(slot => {
@@ -773,8 +773,8 @@ function renderLeaveRequestList(year) {
         return `<tr>
             <td>${submitted}</td>
             <td>${data.employeeName}${leaveDeptOf(data.employeeName) ? `<br><small style="color: #888;">${leaveDeptOf(data.employeeName)}</small>` : ''}</td>
-            <td>${leaveTypeLabel(data)}</td>
-            <td style="font-size: 13px;">${periodSummary(data)}</td>
+            <td>${leaveTypeLabel(data)}${data.breakWaiver ? `<br>${breakWaiverBadge(data)}` : ''}</td>
+            <td class="lv-period">${periodSummary(data).split(' ~ ').map(x => `<span>${x}</span>`).join(' ~ ')}</td>
             <td>${formatDays(data.totalDays || 0)}일</td>
             <td>${leaveSignStatusHtml(data)}</td>
             <td><span class="status-badge" style="color: ${statusColors[st] || '#888'};">${st}</span></td>
@@ -798,9 +798,44 @@ function viewLeaveDetail(docId) {
     if (d.adminApproval) extra.push(`<div><b>관리자 승인(대결):</b> ${d.adminApproval.reason || ''} (${d.adminApproval.at?.toDate ? d.adminApproval.at.toDate().toLocaleString() : ''})</div>`);   // 관리자 계정은 기록만 하고 화면엔 안 보임
     if (d.rejectReason) extra.push(`<div><b>반려 사유:</b> ${d.rejectReason}</div>`);
     if (d.cancelReason) extra.push(`<div><b>승인취소 사유:</b> ${d.cancelReason} (${d.canceledAt ? d.canceledAt.toDate().toLocaleString() : ''})</div>`);
+    if (d.breakWaiver) extra.push(renderBreakWaiverAdmin(docId, d));
     document.getElementById('leave-detail-extra').innerHTML = extra.join('');
     renderLeaveTypeEdit(docId, d);
     document.getElementById('leave-detail-modal').style.display = 'block';
+}
+
+// ☕ 휴게시간 미사용 요청 (근로기준법 제54조 제1항 단서): 연차 결재와 따로 회사가 승인/거절
+function renderBreakWaiverAdmin(docId, d) {
+    const bw = d.breakWaiver;
+    const decided = bw.decidedAt?.toDate ? ` (${bw.decidedAt.toDate().toLocaleString()})` : '';
+    const btn = (v, label, color) => `<button type="button" class="btn-batch-delete" ${color ? `style="color: ${color}; border-color: ${color};"` : ''} onclick="decideBreakWaiver('${docId}', '${v}')">${label}</button>`;
+    return `<div class="bw-admin">
+        <b>휴게 미사용 요청</b>
+        <span>${bw.date ? formatKoreanDate(bw.date) : ''} ${HALF_LABELS[bw.half] || ''}</span>
+        <b style="color: ${BREAK_WAIVER_COLORS[bw.status] || '#888'};">${breakWaiverStatusText(bw)}</b>
+        <div class="bw-actions">${bw.status === '승인' ? btn('거절', '승인 철회')
+            : bw.status === '거절' ? btn('승인', '다시 승인')
+            : btn('승인', '승인', 'var(--success-color)') + btn('거절', '거절', 'var(--danger-color)')}</div>
+        <small>직원 요청 ${bw.checkedAt ? new Date(bw.checkedAt).toLocaleString() : ''}${decided ? ` · 회사 확인${decided}` : ''} · 승인하면 그날 4시간 근무 후 휴게 없이 퇴근</small>
+    </div>`;
+}
+function decideBreakWaiver(docId, decision) {
+    const req = leaveAdminRequests.find(r => r.id === docId);
+    if (!req || !req.data.breakWaiver) return;
+    let note = '';
+    if (decision === '거절') {
+        note = prompt('거절 사유 (업무 특성·안전 등, 직원에게 보임):', '업무상 휴게 부여 필요');
+        if (note === null) return;
+        note = note.trim();
+    } else if (!confirm(`${req.data.employeeName} 님 ${req.data.breakWaiver.date} 휴게시간 미사용을 승인할까요?
+→ 그날 4시간 근무 후 휴게 없이 바로 퇴근`)) return;
+    const bw = { ...req.data.breakWaiver, status: decision, note,
+        decidedBy: (auth.currentUser && auth.currentUser.email) || '', decidedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    db.collection('leave_requests').doc(docId).update({ breakWaiver: bw }).then(() => {
+        req.data.breakWaiver = { ...bw, decidedAt: firebase.firestore.Timestamp.now() };
+        applyLeaveFilters();
+        viewLeaveDetail(docId);
+    }).catch(err => alert('저장하지 못했어요: ' + err.message));
 }
 
 // ✏️ 휴가 종류 바꾸기: 년차·월차는 연차에서 차감, 여름휴가·경조사·기타(민방위·예비군 등)는 차감 안 함 (표시는 함)
@@ -838,8 +873,13 @@ function saveLeaveType(docId) {
     if (!confirm(`${req.data.employeeName} · ${periodSummary(req.data)}\n\n${before}  →  ${after}\n\n이렇게 바꿀까요? ${LEAVE_TYPES[type].deduct ? '연차에서 차감됩니다.' : '연차에서 차감되지 않고, 월별 현황에는 표시만 됩니다.'}`)) return;
     const upd = { leaveType: type, leaveTypeEtc: etc, deductible: LEAVE_TYPES[type].deduct, halfDay: half, detailLogs: logs, totalDays: total,
         typeChange: { from: before, to: after, at: firebase.firestore.FieldValue.serverTimestamp() } };
+    // ☕ 휴게 미사용 요청: 전일로 바꾸면 없앰 (4시간 근무가 아니게 됨), 반차 날이 바뀌면 날짜만 맞춤
+    const bwOld = req.data.breakWaiver;
+    const halfLog = logs.find(l => l.type !== 'full');
+    if (bwOld) upd.breakWaiver = halfLog ? { ...bwOld, date: halfLog.date, half: halfLog.type } : firebase.firestore.FieldValue.delete();
     db.collection('leave_requests').doc(docId).update(upd).then(() => {
         Object.assign(req.data, upd, { typeChange: { ...upd.typeChange, at: null } });
+        if (bwOld && !halfLog) delete req.data.breakWaiver;
         applyLeaveFilters();
         viewLeaveDetail(docId);
     }).catch(err => alert('바꾸지 못했어요: ' + err.message));

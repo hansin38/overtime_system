@@ -290,6 +290,27 @@ function updateLeavePeriod() {
         }
     }
     renderLeaveCal(total);
+    syncBreakWaiver(logs);
+}
+
+// ☕ 휴게시간 미사용 요청 (근로기준법 제54조 제1항 단서): 반차일 때만 보이고, 체크한 시각을 기록
+let breakWaiverCheckedAt = '';
+function syncBreakWaiver(logs) {
+    const box = document.getElementById('break-waiver-box');
+    if (!box) return;
+    const cb = document.getElementById('leave-break-waiver');
+    const halfLog = (logs || []).find(l => l.type === 'am' || l.type === 'pm');
+    box.style.display = halfLog ? '' : 'none';
+    if (!halfLog && cb.checked) { cb.checked = false; breakWaiverCheckedAt = ''; }
+    const dayEl = document.getElementById('break-waiver-day');
+    if (dayEl) { const d = halfLog && parseYmd(halfLog.date); dayEl.innerText = halfLog ? `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAY_NAMES[d.getDay()]}) ${HALF_LABELS[halfLog.type]}` : ''; }
+    document.getElementById('break-waiver-text').innerText = BREAK_WAIVER_TEXT;
+    box.classList.toggle('on', cb.checked);
+}
+function onBreakWaiverChange() {
+    const cb = document.getElementById('leave-break-waiver');
+    breakWaiverCheckedAt = cb.checked ? new Date().toISOString() : '';
+    document.getElementById('break-waiver-box').classList.toggle('on', cb.checked);
 }
 
 // -----------------------------------------------------------------
@@ -364,8 +385,15 @@ function readLeaveForm() {
         reason: document.getElementById('leave-reason').value.trim(),
         emergencyContact: document.getElementById('leave-emergency-contact').value.trim(),
         detailLogs,
-        totalDays: detailLogs.reduce((sum, l) => sum + l.days, 0)
+        totalDays: detailLogs.reduce((sum, l) => sum + l.days, 0),
+        breakWaiver: readBreakWaiver(detailLogs)
     };
+}
+function readBreakWaiver(detailLogs) {
+    const cb = document.getElementById('leave-break-waiver');
+    const halfLog = detailLogs.find(l => l.type === 'am' || l.type === 'pm');
+    if (!cb || !cb.checked || !halfLog) return null;
+    return { date: halfLog.date, half: halfLog.type, text: BREAK_WAIVER_TEXT, checkedAt: breakWaiverCheckedAt || new Date().toISOString(), status: '요청' };
 }
 
 function resetFormRows() {
@@ -383,6 +411,9 @@ function resetFormRows() {
     lcalMonth = today.slice(0, 7); lcalPicking = false;
     const halfEl = document.getElementById('leave-half-day');
     if (halfEl) halfEl.value = 'full';
+    const bwEl = document.getElementById('leave-break-waiver');
+    if (bwEl) bwEl.checked = false;
+    breakWaiverCheckedAt = '';
     onLeaveTypeChange();
     updateLeavePeriod();
     currentTempDocId = null;
@@ -399,6 +430,9 @@ function loadLeaveTempData(data) {
     document.getElementById('leave-reason').value = data.reason || "";
     document.getElementById('leave-emergency-contact').value = data.emergencyContact || "";
     document.getElementById('leave-half-day').value = data.halfDay || 'full';
+    // 임시저장본은 체크 상태만 되살리고, 시각은 제출 직전 다시 체크할 때가 아니면 처음 체크한 시각 유지
+    document.getElementById('leave-break-waiver').checked = !!data.breakWaiver;
+    breakWaiverCheckedAt = data.breakWaiver ? data.breakWaiver.checkedAt || '' : '';
     onLeaveTypeChange();
     updateLeavePeriod();
 }
@@ -478,7 +512,8 @@ function submitLeaveForm(event) {
     const periodText = form.startDate === form.endDate
         ? `${form.startDate} ${HALF_LABELS[form.halfDay]}`
         : `${form.startDate} ~ ${form.endDate}`;
-    if (!confirm(`${leaveTypeLabel(form)} ${formatDays(form.totalDays)}일 (${periodText})\n신청하시겠습니까?`)) return;
+    const bwLine = form.breakWaiver ? `\n\n☕ ${form.breakWaiver.date} 휴게시간(30분) 미사용 요청 포함\n(회사 승인 후 4시간 근무하고 바로 퇴근)` : '';
+    if (!confirm(`${leaveTypeLabel(form)} ${formatDays(form.totalDays)}일 (${periodText})${bwLine}\n\n신청하시겠습니까?`)) return;
 
     const finalStatus = originDocIdForRewrite ? "재전송" : "대기";
     const leaveData = {

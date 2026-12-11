@@ -84,6 +84,9 @@
 .lp-main th, .lp-main td { border-left: 0; border-right: 0; }
 .lp-main th { width: 22%; letter-spacing: 2px; color: #555; }
 .lp-main td { height: 30px; text-align: left; padding-left: 14px; }
+/* ☕ 휴게시간 미사용 요청 (근로기준법 제54조 제1항 단서) */
+.lp-main td.lp-break { padding: 8px 14px; line-height: 1.6; }
+.lp-break-text { font-size: 10.5px; color: #888; margin-top: 2px; word-break: keep-all; }
 .lp-types { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 6px; }
 .lp-type { white-space: nowrap; }
 
@@ -505,5 +508,20 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .lcal-seg button { width: auto; margin: 0; padding: 7px 14px; border: 0; border-right: 1px solid #e9ecef; border-radius: 0; background: #fff; color: #868e96; font-size: 13px; font-weight: bold; cursor: pointer; }
 .lcal-seg button:last-child { border-right: 0; }
 .lcal-seg button.on { background: #1e9e5a; color: #fff; }
+/* ☕ 휴게시간 미사용 요청: 반차 구분 아래 한 줄 체크 (체크하면 초록 테두리) */
+.break-waiver { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 6px; padding: 10px 14px; border: 1px solid #ffd8a8; background: #fff9f0; border-radius: 8px; cursor: pointer; font-weight: normal; transition: border-color .15s, background .15s; }
+.break-waiver:hover { border-color: #ffc078; }
+.break-waiver input { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: #1e9e5a; cursor: pointer; }
+.break-waiver b { display: block; font-size: 13.5px; color: #333; }
+.break-waiver b em { font-style: normal; font-weight: normal; color: #1e9e5a; margin-left: 4px; }
+.break-waiver small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.6; color: #999; word-break: keep-all; }
+.break-waiver small a { color: #868e96; margin-left: 4px; }
+.break-waiver .break-waiver-text { margin-top: 6px; padding: 8px 10px; background: rgba(255, 255, 255, .7); border-radius: 6px; color: #666; }
+.break-waiver.on { border-color: #1e9e5a; background: #ebfbee; }
+.bw-badge { display: inline-block; margin-top: 3px; font-size: 11.5px; white-space: nowrap; }
+.bw-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0; padding: 10px 14px; border: 1px solid #e9ecef; border-radius: 8px; font-size: 13px; }
+.bw-admin small { flex-basis: 100%; color: #999; }
+.bw-admin .bw-actions { margin-left: auto; display: flex; gap: 6px; }
+.bw-admin button { width: auto; margin: 0; padding: 4px 12px; height: auto; font-size: 12.5px; }
 /* 월별 현황: 연차 차감 안 되는 휴가 (여름휴가·경조사·기타) */
 .leave-nd { color: #7048e8; }

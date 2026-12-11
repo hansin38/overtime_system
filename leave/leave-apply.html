@@ -84,6 +84,16 @@
                         <button type="button" data-v="pm" onclick="setLeaveHalf('pm')">오후반차</button>
                     </div>
                 </div>
+                <!-- ☕ 반차일 때만: 휴게시간 미사용 요청 (근로기준법 제54조 제1항 단서, 2026.12.10 시행) -->
+                <label class="break-waiver" id="break-waiver-box" style="display: none;">
+                    <input type="checkbox" id="leave-break-waiver" onchange="onBreakWaiverChange()">
+                    <span>
+                        <b>휴게시간(30분) 없이 바로 퇴근 <em id="break-waiver-day"></em></b>
+                        <small>본인 요청으로 신청서에 기록되고, 회사 승인 후 적용돼요.
+                            <a href="#" onclick="event.preventDefault(); const t = document.getElementById('break-waiver-text'); t.style.display = t.style.display === 'none' ? '' : 'none';">요청 문구 보기</a></small>
+                        <small id="break-waiver-text" class="break-waiver-text" style="display: none;"></small>
+                    </span>
+                </label>
                 <small id="leave-period-hint" class="leave-field-hint">주말·공휴일은 자동으로 제외됩니다. 여러 날 + 반차: 오후반차는 첫날, 오전반차는 마지막 날이 0.5일입니다.</small>
             </div>
 
