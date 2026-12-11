@@ -798,7 +798,7 @@ function viewLeaveDetail(docId) {
     if (d.adminApproval) extra.push(`<div><b>관리자 승인(대결):</b> ${d.adminApproval.reason || ''} (${d.adminApproval.at?.toDate ? d.adminApproval.at.toDate().toLocaleString() : ''})</div>`);   // 관리자 계정은 기록만 하고 화면엔 안 보임
     if (d.rejectReason) extra.push(`<div><b>반려 사유:</b> ${d.rejectReason}</div>`);
     if (d.cancelReason) extra.push(`<div><b>승인취소 사유:</b> ${d.cancelReason} (${d.canceledAt ? d.canceledAt.toDate().toLocaleString() : ''})</div>`);
-    if (d.breakWaiver) extra.push(renderBreakWaiverAdmin(docId, d));
+    document.getElementById('leave-detail-top').innerHTML = d.breakWaiver ? renderBreakWaiverAdmin(docId, d) : '';
     document.getElementById('leave-detail-extra').innerHTML = extra.join('');
     renderLeaveTypeEdit(docId, d);
     document.getElementById('leave-detail-modal').style.display = 'block';
@@ -809,8 +809,8 @@ function renderBreakWaiverAdmin(docId, d) {
     const bw = d.breakWaiver;
     const decided = bw.decidedAt?.toDate ? ` (${bw.decidedAt.toDate().toLocaleString()})` : '';
     const btn = (v, label, color) => `<button type="button" class="btn-batch-delete" ${color ? `style="color: ${color}; border-color: ${color};"` : ''} onclick="decideBreakWaiver('${docId}', '${v}')">${label}</button>`;
-    return `<div class="bw-admin">
-        <b>휴게 미사용 요청</b>
+    return `<div class="bw-admin${bw.status === '승인' || bw.status === '거절' ? '' : ' pending'}">
+        <b>☕ 휴게 미사용 요청</b>
         <span>${bw.date ? formatKoreanDate(bw.date) : ''} ${HALF_LABELS[bw.half] || ''}</span>
         <b style="color: ${BREAK_WAIVER_COLORS[bw.status] || '#888'};">${breakWaiverStatusText(bw)}</b>
         <div class="bw-actions">${bw.status === '승인' ? btn('거절', '승인 철회')
@@ -906,7 +906,21 @@ function adminApproveLeave(docId) {
         },
         approvedAt: d.approvedAt || firebase.firestore.FieldValue.serverTimestamp(),
         signLink: firebase.firestore.FieldValue.delete()
-    }).then(() => { alert("관리자 승인되었습니다."); loadLeaveAdmin(); })
+    }).then(() => {
+        // ☕ 휴게 미사용 요청이 아직 대기면 같이 물어봄 (따로 결정 가능 - 취소하면 대기로 남음)
+        const bw = d.breakWaiver;
+        if (bw && (!bw.status || bw.status === '요청') &&
+            confirm(`관리자 승인되었습니다.
+
+☕ ${bw.date} 휴게시간 미사용 요청도 있어요.
+같이 승인할까요? (취소 = 나중에 상세보기에서 결정)`)) {
+            return db.collection("leave_requests").doc(docId).update({ breakWaiver: { ...bw, status: '승인', note: '',
+                decidedBy: (auth.currentUser && auth.currentUser.email) || '', decidedAt: firebase.firestore.FieldValue.serverTimestamp() } })
+                .then(() => { alert("휴게 미사용도 승인되었습니다."); loadLeaveAdmin(); });
+        }
+        if (!bw || bw.status === '승인' || bw.status === '거절') alert("관리자 승인되었습니다.");
+        loadLeaveAdmin();
+    })
       .catch(err => { console.error("관리자 승인 실패:", err); alert("승인 중 오류가 발생했습니다."); });
 }
 

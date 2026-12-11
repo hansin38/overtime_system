@@ -521,6 +521,9 @@ body.sign-page { margin: 0; padding: 0 0 100px 0; }
 .bw-badge { display: inline-block; margin-top: 3px; font-size: 11.5px; white-space: nowrap; }
 .bw-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0; padding: 10px 14px; border: 1px solid #e9ecef; border-radius: 8px; font-size: 13px; }
 .bw-admin small { flex-basis: 100%; color: #999; }
+/* 승인 대기: 신청서 맨 위 노란 띠, 스크롤해도 위에 붙어 있음 */
+#leave-detail-top .bw-admin { margin: 0 0 16px; text-align: left; background: #fff; }
+#leave-detail-top .bw-admin.pending { position: sticky; top: -25px; z-index: 5; border-color: #ffc078; background: #fff4e6; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .bw-admin .bw-actions { margin-left: auto; display: flex; gap: 6px; }
 .bw-admin button { width: auto; margin: 0; padding: 4px 12px; height: auto; font-size: 12.5px; }
 /* 월별 현황: 연차 차감 안 되는 휴가 (여름휴가·경조사·기타) */
